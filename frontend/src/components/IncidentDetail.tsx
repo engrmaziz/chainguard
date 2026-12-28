@@ -56,7 +56,7 @@ export const IncidentDetail: React.FC<Props> = ({
 
   if (!incident) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-zinc-500 bg-zinc-950">
+      <div className="flex-1 flex items-center justify-center p-8 text-sm text-secondary">
         Select an incident from the triage queue to inspect blast radius and
         mitigation options.
       </div>
@@ -72,46 +72,46 @@ export const IncidentDetail: React.FC<Props> = ({
     dts !== null ? Math.min(100, Math.max(5, Math.round((dts / 21) * 100))) : 0;
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-zinc-950">
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-7 py-6 space-y-6">
         {/* Top Metadata Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-              <span className="rounded bg-zinc-900 border border-zinc-800 px-2 py-0.5 text-zinc-300">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-default pb-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em]">
+              <span className="rounded-full bg-elevated border border-border-default px-2.5 py-0.5 text-primary">
                 {incident.source_type}
               </span>
-              <span className="rounded bg-zinc-900 border border-zinc-800 px-2 py-0.5 uppercase">
+              <span className="rounded-full bg-elevated border border-border-default px-2.5 py-0.5 text-secondary">
                 LANG: {incident.language}
               </span>
-              <span className="inline-flex items-center gap-1 text-zinc-400">
-                <Timer className="w-3.5 h-3.5 text-indigo-400" />
-                {incident.processing_latency_ms}ms CPU
+              <span className="inline-flex items-center gap-1 rounded-full bg-elevated border border-border-default px-2.5 py-0.5 text-accent">
+                <Timer className="w-3 h-3" />
+                {incident.processing_latency_ms}ms
               </span>
               {incident.llm_invoked ? (
-                <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#e8b86d]/14 border border-[#e8b86d]/40 px-2.5 py-0.5 text-gold">
                   <Sparkles className="w-3 h-3" />
                   HITL + Synthesis
                 </span>
               ) : (
-                <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-emerald-300">
+                <span className="rounded-full bg-[#2ee6d6]/12 border border-[#2ee6d6]/35 px-2.5 py-0.5 text-accent">
                   Zero-LLM Local NLP
                 </span>
               )}
             </div>
-            <h2 className="mt-2 text-lg font-semibold text-zinc-100">
+            <h2 className="mt-3 font-display text-xl sm:text-2xl font-bold text-primary tracking-tight">
               {incident.resolved_supplier_name || "Unresolved Supplier Alert"}
               {incident.resolved_supplier_erp_code && (
-                <span className="ml-2 text-xs font-mono font-normal text-zinc-400">
+                <span className="ml-2.5 text-xs font-mono font-normal text-accent/90">
                   [{incident.resolved_supplier_erp_code}]
                 </span>
               )}
             </h2>
           </div>
 
-          <div className="text-right text-[11px] font-mono text-zinc-500">
-            <div>EVENT ID: {incident.id.slice(0, 8)}</div>
-            <div>
+          <div className="text-left sm:text-right font-mono text-[11px] text-secondary shrink-0">
+            <div>EVENT // {incident.id.slice(0, 8)}</div>
+            <div className="mt-0.5">
               {incident.created_at
                 ? new Date(incident.created_at).toLocaleString()
                 : ""}
@@ -120,24 +120,24 @@ export const IncidentDetail: React.FC<Props> = ({
         </div>
 
         {/* Blast-Radius KPI Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {/* Days to Stockout Gauge */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
-              <span className="uppercase tracking-wider">Days to Stockout</span>
-              <Gauge className="w-3.5 h-3.5 text-amber-400" />
+          <div className="rounded-xl border border-border-default bg-elevated/70 backdrop-blur-md p-4 hover:border-border-elevated transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="micro-label text-secondary">Days to Stockout</span>
+              <Gauge className="w-4 h-4 text-gold" />
             </div>
-            <div className="mt-1.5 text-xl font-mono font-bold text-zinc-100">
+            <div className="mt-2 text-2xl font-mono font-bold text-primary">
               {dts !== null ? `${dts.toFixed(1)}d` : "N/A"}
             </div>
-            <div className="mt-2 h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+            <div className="mt-2.5 h-1.5 w-full rounded-full bg-base overflow-hidden border border-border-default/60">
               <div
                 className={`h-full rounded-full ${
                   dts !== null && dts < 6
-                    ? "bg-rose-500"
+                    ? "bg-rose-400"
                     : dts !== null && dts < 12
-                      ? "bg-amber-500"
-                      : "bg-emerald-500"
+                      ? "bg-gold"
+                      : "bg-accent"
                 }`}
                 style={{ width: `${dtsPct}%` }}
               />
@@ -145,58 +145,58 @@ export const IncidentDetail: React.FC<Props> = ({
           </div>
 
           {/* Affected POs */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
-              <span className="uppercase tracking-wider">Affected POs</span>
-              <Package className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="rounded-xl border border-border-default bg-elevated/70 backdrop-blur-md p-4 hover:border-border-elevated transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="micro-label text-secondary">Affected POs</span>
+              <Package className="w-4 h-4 text-accent" />
             </div>
-            <div className="mt-1.5 text-xl font-mono font-bold text-zinc-100">
+            <div className="mt-2 text-2xl font-mono font-bold text-primary">
               {affectedCount}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1.5 text-[11px] text-secondary">
               Active in-transit / delayed
             </div>
           </div>
 
           {/* Revenue at Risk */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
-              <span className="uppercase tracking-wider">Revenue at Risk</span>
-              <DollarSign className="w-3.5 h-3.5 text-rose-400" />
+          <div className="rounded-xl border border-border-default bg-elevated/70 backdrop-blur-md p-4 hover:border-border-elevated transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="micro-label text-secondary">Revenue at Risk</span>
+              <DollarSign className="w-4 h-4 text-rose-400" />
             </div>
             <div
-              className={`mt-1.5 text-xl font-mono font-bold ${
+              className={`mt-2 text-2xl font-mono font-bold ${
                 incident.revenue_at_risk_usd >= 10000
-                  ? "text-rose-400"
-                  : "text-zinc-100"
+                  ? "text-rose-300"
+                  : "text-primary"
               }`}
             >
               {fmtUsd(incident.revenue_at_risk_usd)}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1.5 text-[11px] text-secondary font-mono">
               HITL threshold: $10,000
             </div>
           </div>
 
           {/* Resolution Confidence */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
-              <span className="uppercase tracking-wider">RRF Confidence</span>
-              <Activity className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="rounded-xl border border-border-default bg-elevated/70 backdrop-blur-md p-4 hover:border-border-elevated transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="micro-label text-secondary">RRF Confidence</span>
+              <Activity className="w-4 h-4 text-accent" />
             </div>
-            <div className="mt-1.5 text-xl font-mono font-bold text-zinc-100">
+            <div className="mt-2 text-2xl font-mono font-bold text-accent">
               {confPct}%
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1.5 text-[11px] text-secondary font-mono">
               Auto threshold: 85%
             </div>
           </div>
         </div>
 
         {/* Source Evidence */}
-        <section className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300">
-            <FileText className="w-3.5 h-3.5 text-indigo-400" />
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2 micro-label text-accent">
+            <FileText className="w-3.5 h-3.5" />
             Source Evidence &amp; Entity Spans
           </div>
           <HighlightedText
@@ -205,31 +205,33 @@ export const IncidentDetail: React.FC<Props> = ({
           />
         </section>
 
-        {/* Executive Mitigation Synthesis */}
+        {/* Executive Mitigation Synthesis (Signature maziz.me HUD Corners Card) */}
         {mitigation && (
-          <section className="rounded-lg border border-indigo-500/30 bg-indigo-950/15 p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-300">
-                <Sparkles className="w-3.5 h-3.5" />
+          <section className="relative overflow-hidden rounded-2xl border border-accent/30 bg-elevated/75 backdrop-blur-xl p-5 hud-corners space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 micro-label text-accent">
+                <Sparkles className="w-3.5 h-3.5 text-gold" />
                 Mitigation Synthesis
               </span>
-              <span className="text-[10px] font-mono text-indigo-400/80 uppercase">
+              <span className="rounded-full border border-border-default bg-base/70 px-2.5 py-0.5 font-mono text-[10px] text-secondary uppercase tracking-wider">
                 {mitigation.llm_mode}
               </span>
             </div>
-            <p className="text-xs text-zinc-200 leading-relaxed">
+            <p className="text-sm text-primary leading-relaxed">
               {mitigation.executive_summary}
             </p>
-            <p className="text-[11px] text-zinc-400 leading-relaxed border-t border-indigo-500/20 pt-2">
-              <strong className="text-zinc-300">Trade-Off Rationale:</strong>{" "}
+            <p className="text-xs text-secondary leading-relaxed border-t border-border-default pt-2.5">
+              <strong className="text-gold font-medium">
+                Trade-Off Rationale:
+              </strong>{" "}
               {mitigation.rationale}
             </p>
           </section>
         )}
 
         {/* Backup Supplier Comparison */}
-        <section className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+        <section className="space-y-2.5">
+          <div className="micro-label text-secondary">
             Backup Supplier Mitigation Comparison (Ranked by Net Savings)
           </div>
           <BackupComparison
@@ -241,43 +243,48 @@ export const IncidentDetail: React.FC<Props> = ({
 
         {/* Affected POs Compact Table */}
         {br && br.affected_pos.length > 0 && (
-          <section className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+          <section className="space-y-2.5">
+            <div className="micro-label text-secondary">
               Affected Active Purchase Orders ({br.affected_pos.length})
             </div>
-            <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-900/40">
+            <div className="overflow-x-auto rounded-xl border border-border-default bg-elevated/60 backdrop-blur-md">
               <table className="w-full text-left text-xs">
-                <thead className="bg-zinc-900 text-zinc-400 border-b border-zinc-800 uppercase text-[10px]">
+                <thead className="bg-base/70 text-secondary border-b border-border-default font-mono uppercase tracking-[0.14em] text-[10px]">
                   <tr>
-                    <th className="py-2 px-3">PO #</th>
-                    <th className="py-2 px-3">SKU</th>
-                    <th className="py-2 px-3 text-right">Qty</th>
-                    <th className="py-2 px-3">Orig -&gt; Delayed ETA</th>
-                    <th className="py-2 px-3 text-right">Stockout Gap</th>
-                    <th className="py-2 px-3 text-right">Rev at Risk</th>
+                    <th className="py-2.5 px-4">PO #</th>
+                    <th className="py-2.5 px-3">SKU</th>
+                    <th className="py-2.5 px-3 text-right">Qty</th>
+                    <th className="py-2.5 px-3">Orig -&gt; Delayed ETA</th>
+                    <th className="py-2.5 px-3 text-right">Stockout Gap</th>
+                    <th className="py-2.5 px-4 text-right">Rev at Risk</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-mono text-[11px]">
+                <tbody className="divide-y divide-border-default/60 font-mono text-[11px]">
                   {br.affected_pos.map((po) => (
-                    <tr key={po.po_id} className="hover:bg-zinc-900/70">
-                      <td className="py-2 px-3 text-cyan-300">{po.po_number}</td>
-                      <td className="py-2 px-3 font-sans text-zinc-200">
-                        <span className="font-mono text-teal-300 mr-1.5">
+                    <tr
+                      key={po.po_id}
+                      className="hover:bg-white/[0.025] transition-colors"
+                    >
+                      <td className="py-2.5 px-4 text-accent font-medium">
+                        {po.po_number}
+                      </td>
+                      <td className="py-2.5 px-3 font-sans text-primary">
+                        <span className="font-mono text-gold mr-1.5">
                           {po.sku_code}
                         </span>
                         {po.sku_name}
                       </td>
-                      <td className="py-2 px-3 text-right text-zinc-300">
+                      <td className="py-2.5 px-3 text-right text-primary">
                         {po.quantity.toLocaleString()}
                       </td>
-                      <td className="py-2 px-3 text-zinc-400">
+                      <td className="py-2.5 px-3 text-secondary">
                         {po.expected_eta} -&gt;{" "}
                         <span className="text-rose-300">{po.delayed_eta}</span>
                       </td>
-                      <td className="py-2 px-3 text-right text-amber-300">
+                      <td className="py-2.5 px-3 text-right text-gold">
                         {po.stockout_gap_days.toFixed(1)}d
                       </td>
-                      <td className="py-2 px-3 text-right text-rose-400 font-semibold">
+                      <td className="py-2.5 px-4 text-right text-rose-300 font-semibold">
                         {fmtUsd(po.revenue_at_risk_usd)}
                       </td>
                     </tr>
@@ -289,13 +296,13 @@ export const IncidentDetail: React.FC<Props> = ({
         )}
 
         {/* Editable Drafted Expedite Email */}
-        <section className="space-y-2 pb-4">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-300">
-              <Mail className="w-3.5 h-3.5 text-emerald-400" />
+        <section className="space-y-2.5 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 micro-label text-accent">
+              <Mail className="w-3.5 h-3.5" />
               Drafted Expedite Email (Editable)
             </span>
-            <span className="text-[11px] text-zinc-500">
+            <span className="font-mono text-[10.5px] text-secondary">
               Dispatched on Approve &amp; Dispatch
             </span>
           </div>
@@ -303,8 +310,8 @@ export const IncidentDetail: React.FC<Props> = ({
             rows={10}
             value={emailDraft}
             onChange={(e) => setEmailDraft(e.target.value)}
-            placeholder="No expedite email drafted for auto-logged / false-alarm events. You may type a manual supplier dispatch notice here."
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-3.5 font-mono text-xs leading-relaxed text-zinc-200 focus:outline-none focus:border-indigo-500"
+            placeholder="No expedite email drafted for auto-logged / false-alarm events. You may compose a manual supplier dispatch notice here."
+            className="w-full rounded-xl border border-border-default bg-base/85 p-4 font-mono text-xs leading-relaxed text-primary placeholder:text-secondary/60 focus:outline-none focus:border-accent transition-colors"
           />
         </section>
       </div>

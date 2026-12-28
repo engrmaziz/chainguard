@@ -28,14 +28,14 @@ export const ActionBar: React.FC<Props> = ({
     incident.status === "APPROVED" || incident.status === "DISMISSED";
 
   return (
-    <div className="sticky bottom-0 z-20 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-6 py-3.5">
+    <div className="sticky bottom-0 z-20 border-t border-border-default bg-base/85 backdrop-blur-xl px-4 sm:px-6 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             disabled={busy || isFinalized}
             onClick={onApprove}
-            className="inline-flex items-center gap-2 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors"
+            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-gold-hover disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2 text-xs font-semibold text-base shadow-gold-glow transition-all"
           >
             {busy ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -49,9 +49,9 @@ export const ActionBar: React.FC<Props> = ({
             type="button"
             disabled={busy}
             onClick={() => setShowOverride((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors"
+            className="inline-flex items-center gap-2 rounded-full border border-accent/45 bg-transparent hover:bg-accent/10 px-4 py-2 text-xs font-semibold text-accent transition-colors"
           >
-            <Edit3 className="w-3.5 h-3.5 text-indigo-400" />
+            <Edit3 className="w-3.5 h-3.5" />
             Edit Entity Mapping
           </button>
 
@@ -59,24 +59,24 @@ export const ActionBar: React.FC<Props> = ({
             type="button"
             disabled={busy || incident.status === "DISMISSED"}
             onClick={onDismiss}
-            className="inline-flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 hover:bg-rose-950/50 hover:border-rose-800/60 hover:text-rose-300 disabled:opacity-40 px-3.5 py-2 text-xs font-medium text-zinc-400 transition-colors"
+            className="inline-flex items-center gap-2 rounded-full border border-border-default bg-elevated/80 hover:border-rose-400/50 hover:text-rose-300 disabled:opacity-40 px-4 py-2 text-xs font-medium text-secondary transition-colors"
           >
             <XCircle className="w-3.5 h-3.5" />
             Dismiss False Alarm
           </button>
         </div>
 
-        <div className="text-[11px] font-mono text-zinc-500">
+        <div className="micro-label text-secondary">
           Status:{" "}
           <span
             className={`font-semibold ${
               incident.status === "APPROVED"
-                ? "text-emerald-400"
+                ? "text-accent"
                 : incident.status === "DISMISSED"
-                  ? "text-zinc-400"
+                  ? "text-secondary"
                   : incident.status === "EDITED"
-                    ? "text-indigo-400"
-                    : "text-amber-400"
+                    ? "text-gold"
+                    : "text-primary"
             }`}
           >
             {incident.status}
@@ -85,14 +85,12 @@ export const ActionBar: React.FC<Props> = ({
       </div>
 
       {showOverride && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-indigo-500/30 bg-indigo-950/20 p-2.5">
-          <span className="text-xs text-indigo-200 font-medium">
-            Override ERP Supplier:
-          </span>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-xl border border-border-elevated bg-elevated/90 p-3">
+          <span className="micro-label text-accent">Override ERP Supplier:</span>
           <select
             value={selectedSupplierId}
             onChange={(e) => setSelectedSupplierId(e.target.value)}
-            className="flex-1 min-w-[240px] rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-indigo-500"
+            className="flex-1 min-w-[220px] rounded-full border border-border-default bg-base px-3.5 py-1.5 text-xs text-primary focus:outline-none focus:border-accent"
           >
             <option value="">-- Select ERP Supplier --</option>
             {suppliers.map((s) => (
@@ -110,7 +108,7 @@ export const ActionBar: React.FC<Props> = ({
                 setShowOverride(false);
               }
             }}
-            className="rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-white"
+            className="rounded-full bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-1.5 text-xs font-semibold text-base transition-colors"
           >
             Recalculate Blast Radius
           </button>

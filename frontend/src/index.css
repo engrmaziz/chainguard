@@ -2,19 +2,152 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-bg-base: #f3f6fb;
+  --color-bg-base-rgb: 243 246 251;
+  --color-bg-elevated: #ffffff;
+  --color-bg-elevated-rgb: 255 255 255;
+  --color-text-primary: #0b1220;
+  --color-text-primary-rgb: 11 18 32;
+  --color-text-secondary: #4a5a70;
+  --color-text-secondary-rgb: 74 90 112;
+  --color-accent: #0e8f86;
+  --color-accent-rgb: 14 143 134;
+  --color-accent-hover: #0b736c;
+  --color-gold: #b8860b;
+  --color-gold-rgb: 184 134 11;
+  --color-gold-hover: #9a7009;
+  --color-border-default: #d5deea;
+  --color-border-elevated: #c7d2e1;
+  --surface-glass-bg: hsla(0, 0%, 100%, 0.72);
+  --surface-glass-border: rgba(14, 143, 134, 0.18);
+  --color-selection-bg: rgba(14, 143, 134, 0.28);
+  --color-selection-text: #0b1220;
+  --radius-sm: 0.35rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --blur-glass: 18px;
+}
+
+.dark {
+  --color-bg-base: #06090f;
+  --color-bg-base-rgb: 6 9 15;
+  --color-bg-elevated: #0c121c;
+  --color-bg-elevated-rgb: 12 18 28;
+  --color-text-primary: #e8eef7;
+  --color-text-primary-rgb: 232 238 247;
+  --color-text-secondary: #8b9bb4;
+  --color-text-secondary-rgb: 139 155 180;
+  --color-accent: #2ee6d6;
+  --color-accent-rgb: 46 230 214;
+  --color-accent-hover: #7afff3;
+  --color-gold: #e8b86d;
+  --color-gold-rgb: 232 184 109;
+  --color-gold-hover: #f3cc8a;
+  --color-border-default: rgba(46, 230, 214, 0.16);
+  --color-border-elevated: rgba(46, 230, 214, 0.28);
+  --surface-glass-bg: rgba(8, 14, 24, 0.68);
+  --surface-glass-border: rgba(46, 230, 214, 0.18);
+  --color-selection-bg: rgba(46, 230, 214, 0.28);
+  --color-selection-text: #06090f;
+}
+
 @layer base {
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    background-color: var(--color-bg-base);
+    color: var(--color-text-primary);
+    font-feature-settings: "rlig" 1, "calt" 1;
+    background-image:
+      radial-gradient(
+        1200px 500px at 12% -10%,
+        color-mix(in srgb, var(--color-accent) 16%, transparent),
+        transparent 55%
+      ),
+      radial-gradient(
+        900px 420px at 92% 8%,
+        color-mix(in srgb, var(--color-gold) 10%, transparent),
+        transparent 50%
+      );
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: var(--color-selection-bg);
+    color: var(--color-selection-text);
+  }
+
+  h1,
+  h2 {
+    font-family: "Syne", "Inter", sans-serif;
+    letter-spacing: -0.03em;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #09090b;
+    background: #06090f;
   }
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
-    border-radius: 3px;
+    background: rgba(46, 230, 214, 0.2);
+    border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: rgba(46, 230, 214, 0.38);
   }
+}
+
+.glass-panel {
+  background-color: var(--surface-glass-bg);
+  backdrop-filter: blur(var(--blur-glass));
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  border: 1px solid var(--surface-glass-border);
+}
+
+.site-grain {
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.hud-corners {
+  isolation: isolate;
+}
+
+.hud-corners::before,
+.hud-corners::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 2;
+  border-color: var(--color-accent);
+  border-style: solid;
+  opacity: 0.65;
+}
+
+.hud-corners::before {
+  top: 7px;
+  left: 7px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.hud-corners::after {
+  bottom: 7px;
+  right: 7px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.micro-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
 }

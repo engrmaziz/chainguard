@@ -90,7 +90,6 @@ export const App: React.FC = () => {
 
   // Load tenant data & subscribe to live SSE with automatic 10s polling fallback
   useEffect(() => {
-    // Clear previous tenant state immediately so stale incidents never flash across tenants
     setSelectedId(null);
     setIncidents([]);
     setSuppliers([]);
@@ -219,120 +218,126 @@ export const App: React.FC = () => {
     incidents.find((i) => i.id === selectedId) || incidents[0] || null;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
-      {/* Top Enterprise Header */}
-      <header className="h-14 shrink-0 border-b border-zinc-800 bg-zinc-950 px-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center">
-              <Shield className="w-4 h-4 text-indigo-400" />
+    <div className="relative h-screen w-screen flex flex-col text-primary overflow-hidden">
+      {/* Subtle maziz.me Atmospheric Grain Overlay */}
+      <div className="pointer-events-none fixed inset-0 z-0 site-grain" />
+
+      {/* Top Floating Pill Glass Navigation Bar (maziz.me signature navbar) */}
+      <div className="relative z-30 shrink-0 px-3 pt-3 pb-2">
+        <header className="glass-panel mx-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl lg:rounded-full px-4 py-2.5 shadow-glass">
+          {/* Brand + Tenant Switcher */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#2ee6d6]/12 border border-[#2ee6d6]/40 flex items-center justify-center shadow-accent-glow">
+                <Shield className="w-4 h-4 text-accent" />
+              </div>
+              <div>
+                <div className="font-display text-sm font-bold tracking-tight text-primary leading-none">
+                  ChainGuard
+                </div>
+                <div className="font-mono text-[9.5px] text-accent/80 uppercase tracking-[0.16em] mt-0.5">
+                  Exception Engine
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight text-zinc-100 leading-none">
-                ChainGuard
-              </div>
-              <div className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
-                Exception Resolution Engine
-              </div>
+
+            <div className="hidden sm:block h-5 w-px bg-border-default" />
+
+            {/* Tenant Switcher */}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Building2 className="w-3.5 h-3.5 text-secondary shrink-0 hidden sm:block" />
+              <select
+                aria-label="Active Tenant"
+                value={activeTenantId}
+                onChange={(e) => setActiveTenantId(e.target.value)}
+                className="max-w-[265px] rounded-full border border-border-default bg-[#0c121c] px-3.5 py-1.5 text-xs font-medium text-primary hover:border-border-elevated focus:outline-none focus:border-accent transition-colors"
+              >
+                {tenants.length > 0 ? (
+                  tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="11111111-1111-4111-8111-111111111111">
+                      Apex Electronics Manufacturing
+                    </option>
+                    <option value="22222222-2222-4222-8222-222222222222">
+                      Nordic MedTech Systems
+                    </option>
+                  </>
+                )}
+              </select>
             </div>
           </div>
 
-          <div className="h-6 w-px bg-zinc-800" />
-
-          {/* Tenant Switcher */}
-          <div className="flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-zinc-500" />
-            <select
-              aria-label="Active Tenant"
-              value={activeTenantId}
-              onChange={(e) => setActiveTenantId(e.target.value)}
-              className="rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 focus:outline-none focus:border-indigo-500"
+          {/* Center Nav Links (maziz.me monospace uppercase tracking-[0.16em]) */}
+          <nav className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("triage")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-all ${
+                activeTab === "triage"
+                  ? "bg-accent/12 text-accent border border-accent/35"
+                  : "text-secondary hover:text-primary border border-transparent"
+              }`}
             >
-              {tenants.length > 0 ? (
-                tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="11111111-1111-4111-8111-111111111111">
-                    Apex Electronics Manufacturing
-                  </option>
-                  <option value="22222222-2222-4222-8222-222222222222">
-                    Nordic MedTech Systems
-                  </option>
-                </>
-              )}
-            </select>
-          </div>
-        </div>
+              <LayoutList className="w-3.5 h-3.5" />
+              <span>Triage</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("metrics")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-all ${
+                activeTab === "metrics"
+                  ? "bg-accent/12 text-accent border border-accent/35"
+                  : "text-secondary hover:text-primary border border-transparent"
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>Economics</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("audit")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-all ${
+                activeTab === "audit"
+                  ? "bg-accent/12 text-accent border border-accent/35"
+                  : "text-secondary hover:text-primary border border-transparent"
+              }`}
+            >
+              <ScrollText className="w-3.5 h-3.5" />
+              <span>Audit Log</span>
+            </button>
+          </nav>
 
-        {/* View Tabs */}
-        <nav className="flex items-center gap-1 rounded-lg bg-zinc-900 p-1 border border-zinc-800">
+          {/* Primary Gold Pill CTA (maziz.me signature gold CTA) */}
           <button
             type="button"
-            onClick={() => setActiveTab("triage")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-              activeTab === "triage"
-                ? "bg-zinc-800 text-zinc-100"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
+            disabled={simulating}
+            onClick={handleSimulateChaos}
+            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-gold-hover disabled:opacity-50 px-4 py-2 text-xs font-semibold text-base shadow-gold-glow transition-all whitespace-nowrap"
           >
-            <LayoutList className="w-3.5 h-3.5" />
-            Triage Queue
+            {simulating ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Zap className="w-3.5 h-3.5" />
+            )}
+            Simulate Incoming Chaos
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("metrics")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-              activeTab === "metrics"
-                ? "bg-zinc-800 text-zinc-100"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            Eval &amp; Unit Economics
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("audit")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-              activeTab === "audit"
-                ? "bg-zinc-800 text-zinc-100"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <ScrollText className="w-3.5 h-3.5" />
-            Audit Log
-          </button>
-        </nav>
-
-        {/* Primary CTA */}
-        <button
-          type="button"
-          disabled={simulating}
-          onClick={handleSimulateChaos}
-          className="inline-flex items-center gap-2 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors"
-        >
-          {simulating ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Zap className="w-3.5 h-3.5" />
-          )}
-          Simulate Incoming Chaos
-        </button>
-      </header>
+        </header>
+      </div>
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed top-16 right-4 z-50 rounded-md border border-indigo-500/40 bg-zinc-900/95 px-4 py-2.5 text-xs text-zinc-100 shadow-2xl">
+        <div className="fixed top-20 right-4 z-50 rounded-full glass-panel border-accent/40 px-4 py-2 font-mono text-xs text-primary shadow-glass">
           {toast}
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 flex overflow-hidden">
+      {/* Main Content Workspace */}
+      <main className="relative z-10 flex-1 flex flex-col lg:flex-row overflow-hidden border-t border-border-default/70">
         {activeTab === "triage" && (
           <>
             <QueueSidebar
