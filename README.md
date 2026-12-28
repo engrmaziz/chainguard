@@ -2,11 +2,17 @@
 
 Supply chain disruption triage and exception resolution engine.
 
+**Live Demo:** [https://chainguard.maziz.me](https://chainguard.maziz.me)
+
 ## Why I Built This
 
 Operations teams deal with a constant stream of messy, multilingual disruption alerts: supplier emails with typos and missing PO numbers, OCR scans of bills of lading with conflicting ETAs, port strike notices, and regional news blurbs that look urgent but have zero operational impact. Sending every alert straight to a large LLM is slow (~2.5s P50), gets expensive quickly ($185+ per 10k alerts), and still risks hallucinated ERP joins. On the other hand, manual triage means high-impact stockouts slip through.
 
 ChainGuard uses a hybrid pipeline that runs on standard CPUs. Local NER (`GLiNER` in local/Docker mode, or a zero-PyTorch regex + gazetteer extractor in serverless mode) pulls out supply chain entities with exact character spans. PostgreSQL `pg_trgm` and `pgvector` (`BAAI/bge-small-en-v1.5`) match messy supplier names to ERP records via Reciprocal Rank Fusion (RRF). From there, a deterministic blast-radius engine calculates days to stockout and ranks backup Air vs. Sea freight options by net savings. Routine alerts and false alarms stay 100% local, and Gemini is only called when an incident needs human-in-the-loop (HITL) review and an expedite email draft. Every tenant is isolated using PostgreSQL Row-Level Security (RLS) plus explicit `tenant_id` filtering.
+
+## Product Demo
+
+<!-- DRAG AND DROP demo/chainguard_demo_web.mp4 HERE IN GITHUB WEB EDITOR -->
 
 ---
 
