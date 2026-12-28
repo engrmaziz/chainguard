@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-chainguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chainguard_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-chainguard}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-chainguard} -d ${POSTGRES_DB:-chainguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    mem_limit: 2g
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://chainguard:chainguard_dev@postgres:5432/chainguard}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GLINER_MODEL: ${GLINER_MODEL:-fastino/gliner2.5-multi-v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      CONFIDENCE_AUTO_THRESHOLD: ${CONFIDENCE_AUTO_THRESHOLD:-0.85}
+      REVENUE_HITL_THRESHOLD: ${REVENUE_HITL_THRESHOLD:-10000}
+      LLM_MAX_RPM: ${LLM_MAX_RPM:-8}
+    volumes:
+      - hf_cache:/app/.cache/huggingface
+    mem_limit: 4g
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    mem_limit: 256m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 256m
+
+volumes:
+  pgdata:
+  hf_cache:
+  caddy_data:
+  caddy_config:
