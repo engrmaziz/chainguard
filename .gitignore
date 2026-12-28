@@ -25,3 +25,8 @@ Thumbs.db
 # Model caches
 .cache/
 huggingface_cache/
+
+# Demo video outputs & temp recordings
+demo/*.mp4
+demo/tmp/
+
