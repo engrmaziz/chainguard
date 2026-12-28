@@ -1,65 +1,69 @@
-# ChainGuard — Supply Chain Disruption & Exception Resolution Engine
+# ChainGuard
 
-## 1. Executive Brief: The Enterprise Problem & Solution
+Supply chain disruption triage and exception resolution engine.
 
-Global supply chain operations teams drown in thousands of unstructured, multilingual disruption notices every week—supplier emails with typos and missing PO numbers, OCR-degraded bills of lading with conflicting ETAs, carrier port-strike bulletins, and noisy regional news alerts. Routing every alert through a frontier LLM is slow (~2.5s P50), expensive (\$185+ per 10k alerts), and prone to hallucinated ERP joins, while manual triage lets critical stockouts slip past safety buffers. **ChainGuard** solves this with a CPU-native, zero-dollar-infrastructure hybrid pipeline: local neural NER (`GLiNER`) + regex post-processing extracts supply-chain entities with exact character spans, PostgreSQL `pg_trgm` + `pgvector` (`BAAI/bge-small-en-v1.5`) resolves messy supplier names via Reciprocal Rank Fusion (RRF), a deterministic Blast-Radius Engine computes exact SKU days-to-stockout and backup Air/Sea Net Savings, and a confidence/financial-impact router offloads routine alerts locally while invoking Gemini strictly for high-impact or ambiguous Human-in-the-Loop (HITL) escalations—all enforced by PostgreSQL Row-Level Security (RLS) inside an operator-first triage console.
+## Why I Built This
+
+Operations teams deal with a constant stream of messy, multilingual disruption alerts: supplier emails with typos and missing PO numbers, OCR scans of bills of lading with conflicting ETAs, port strike notices, and regional news blurbs that look urgent but have zero operational impact. Sending every alert straight to a large LLM is slow (~2.5s P50), gets expensive quickly ($185+ per 10k alerts), and still risks hallucinated ERP joins. On the other hand, manual triage means high-impact stockouts slip through.
+
+ChainGuard uses a hybrid pipeline that runs on standard CPUs. Local NER (`GLiNER` in local/Docker mode, or a zero-PyTorch regex + gazetteer extractor in serverless mode) pulls out supply chain entities with exact character spans. PostgreSQL `pg_trgm` and `pgvector` (`BAAI/bge-small-en-v1.5`) match messy supplier names to ERP records via Reciprocal Rank Fusion (RRF). From there, a deterministic blast-radius engine calculates days to stockout and ranks backup Air vs. Sea freight options by net savings. Routine alerts and false alarms stay 100% local, and Gemini is only called when an incident needs human-in-the-loop (HITL) review and an expedite email draft. Every tenant is isolated using PostgreSQL Row-Level Security (RLS) plus explicit `tenant_id` filtering.
 
 ---
 
-## 2. Architecture & Data Flow
+## Architecture & Data Flow
 
 ```text
-Incoming Chaos (Email / Carrier Note / Multilingual / PDF OCR / News)
-        │
-        ▼
-┌────────────────────────────────────────────────────────────────────┐
-│ 1. CPU Entity Extraction (GLiNER + Regex Post-Processor)           │
-│    Extracts supplier_name, po_number, sku_code, delay_days,        │
-│    disruption_type, location_port with exact character spans       │
-└────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────────────────────────────┐
-│ 2. Hybrid Entity Resolution (PostgreSQL pg_trgm + pgvector RRF)    │
-│    • Direct PO/SKU ERP anchor when present                         │
-│    • Lexical trigram similarity across supplier name + aliases     │
-│    • Dense 384-dim cosine similarity (BAAI/bge-small-en-v1.5)      │
-│    • Reciprocal Rank Fusion (k=60) + calibrated confidence [0..1]  │
-└────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────────────────────────────┐
-│ 3. Deterministic Triage & Blast-Radius Engine (PostgreSQL RLS)     │
-│    • Multilingual severity & false-alarm detector (en/es/zh/de)    │
-│    • days_to_stockout = current_stock / max(daily_burn_rate, 0.1)  │
-│    • revenue_at_risk = stockout_gap_days * burn * unit_margin      │
-│    • Ranks backup Air vs. Sea Freight by Net Savings               │
-└────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────────────────────────────┐
-│ 4. Confidence & Financial-Impact Router                            │
-│    • FALSE_ALARM ──────────────────────────────► Zero LLM Calls    │
-│    • conf >= 0.85 & risk < $10k & !CRITICAL ───► AUTO_LOGGED       │
-│    • Otherwise ────────────────────────────────► HITL_REVIEW       │
-│        └─► Gemini Structured Synthesis (8 RPM Token Bucket +       │
-│            Deterministic Template Fallback) + SSE Live Queue Push  │
-└────────────────────────────────────────────────────────────────────┘
+Incoming Alerts (Email / Carrier Note / Multilingual / PDF OCR / News)
+        |
+        v
++--------------------------------------------------------------------+
+| 1. Entity Extraction (GLiNER + Regex, or Serverless Gazetteer)     |
+|    Extracts supplier_name, po_number, sku_code, delay_days,        |
+|    disruption_type, location_port with exact character spans       |
++--------------------------------------------------------------------+
+        |
+        v
++--------------------------------------------------------------------+
+| 2. Hybrid Entity Resolution (PostgreSQL pg_trgm + pgvector RRF)    |
+|    * Direct PO/SKU ERP lookup when present                         |
+|    * Lexical trigram similarity across supplier name + aliases     |
+|    * Dense 384-dim cosine similarity (BAAI/bge-small-en-v1.5)      |
+|    * Reciprocal Rank Fusion (k=60) + calibrated confidence [0..1]  |
++--------------------------------------------------------------------+
+        |
+        v
++--------------------------------------------------------------------+
+| 3. Deterministic Triage & Blast-Radius Engine (PostgreSQL RLS)     |
+|    * Multilingual severity & false-alarm filter (en/es/zh/de)      |
+|    * days_to_stockout = current_stock / max(daily_burn_rate, 0.1)  |
+|    * revenue_at_risk = stockout_gap_days * burn * unit_margin      |
+|    * Ranks backup Air vs. Sea Freight by Net Savings               |
++--------------------------------------------------------------------+
+        |
+        v
++--------------------------------------------------------------------+
+| 4. Confidence & Financial-Impact Router                            |
+|    * FALSE_ALARM ------------------------------> Zero LLM Calls    |
+|    * conf >= 0.85 & risk < $10k & !CRITICAL ---> AUTO_LOGGED       |
+|    * Otherwise --------------------------------> HITL_REVIEW       |
+|        +-> Gemini Structured Synthesis (8 RPM Token Bucket +       |
+|            Deterministic Template Fallback) + Live Queue Update    |
++--------------------------------------------------------------------+
 ```
 
-### Tech Stack
-- **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, Server-Sent Events (SSE)
-- **Database:** PostgreSQL 16 + `pgvector` + `pg_trgm` with strict `FORCE ROW LEVEL SECURITY` multi-tenant isolation
-- **Local NLP (CPU-Only, AMD64 & ARM64):** `gliner` (`fastino/gliner2.5-multi-v1` -> `fastino/gliner2.5-small-v1` -> `urchade/gliner_multi-v2.1` automatic fallback) + `sentence-transformers` (`BAAI/bge-small-en-v1.5`, 384-dim)
-- **LLM Synthesis:** `google-genai` SDK (`gemini-3.8-flash`, env-configurable) gated by an async 8 RPM token-bucket limiter and deterministic fallback
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons (dark-mode enterprise triage workspace, zero chatbot UI)
-- **Infrastructure:** Docker Compose (memory-capped for Oracle Always Free 12 GB RAM), Caddy 2 auto-HTTPS, GitHub Actions CI/CD
+### Stack
+- **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, Server-Sent Events (SSE) with serverless polling fallback
+- **Database:** PostgreSQL 16 + `pgvector` + `pg_trgm` with `FORCE ROW LEVEL SECURITY` and defense-in-depth `tenant_id` query filters
+- **NLP (CPU-only, AMD64 & ARM64):** `gliner` (`urchade/gliner_multi-v2.1`) + `sentence-transformers` (`BAAI/bge-small-en-v1.5`, 384-dim) in `local_ml` mode; zero-PyTorch regex + `rapidfuzz` gazetteer + `pg_trgm` in `serverless` mode
+- **LLM Synthesis:** `google-genai` SDK (`gemini-2.5-flash`, configurable via env) behind an async 8 RPM token-bucket limiter and deterministic fallback
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons (operator triage dashboard, no chatbot UI)
+- **Deployment:** Vercel Hobby + Neon Free (serverless), or Docker Compose + Caddy 2 + GitHub Actions (self-hosted / Oracle Always Free)
 
 ---
 
-## 3. Real Benchmark Results
+## Benchmark Results
 
-Measured directly via `python backend/evals/run_evals.py` across all **50 labeled cases** in [`backend/evals/golden_dataset.json`](backend/evals/golden_dataset.json) (15 messy emails, 10 multilingual alerts in Spanish/Mandarin/German, 10 OCR-noisy carrier notices, 10 false-alarm news articles, and 5 critical multi-PO stockout scenarios). Full report saved to [`backend/evals/latest_benchmark.md`](backend/evals/latest_benchmark.md).
+Evaluated via `python backend/evals/run_evals.py` against all **50 labeled cases** in [`backend/evals/golden_dataset.json`](backend/evals/golden_dataset.json): 15 messy emails, 10 multilingual alerts (Spanish, Mandarin, German), 10 OCR-noisy carrier notices, 10 false-alarm news articles, and 5 critical multi-PO stockout cases. Full output is saved in [`backend/evals/latest_benchmark.md`](backend/evals/latest_benchmark.md).
 
 _NER Model: `urchade/gliner_multi-v2.1` (CPU) | Embeddings: `BAAI/bge-small-en-v1.5` (CPU)_
 
@@ -81,53 +85,53 @@ _NER Model: `urchade/gliner_multi-v2.1` (CPU) | Embeddings: `BAAI/bge-small-en-v
 
 ---
 
-## 4. Failure Modes & Mitigations
+## Failure Modes & How They Are Handled
 
-| Failure Mode | Mitigation in ChainGuard |
+| Failure Mode | How ChainGuard Handles It |
 | :--- | :--- |
-| **Gemini Free-Tier `HTTP 429` / Missing `GEMINI_API_KEY`** | Async `AsyncTokenBucket` caps outbound calls at `LLM_MAX_RPM` (default 8 RPM). On rate-limit exhaustion, missing key, or API error, `build_deterministic_fallback()` immediately synthesizes a structured executive summary and PO-referenced expedite email so the operator workflow never crashes. |
-| **Low-Confidence or Ambiguous Supplier Resolution** | Any alert with RRF confidence `< 0.85` (or unresolved supplier) is automatically routed to `HITL_REVIEW`. Operators use **Edit Entity Mapping** in the sticky action bar to override the ERP supplier and recalculate blast radius and backup economics live, logged to `audit_logs`. |
-| **OCR Noise, Typos & Conflicting ETAs** | Deterministic regex post-processing extracts strict `PO-\d+`, `SKU-*`, and multilingual delay durations (taking the conservative worst-case delay when conflicting ETAs appear), while `pg_trgm` trigram similarity + `pgvector` dense embeddings recover misspelled supplier names (`Busan Displayz` -> `KR-BUSAN-02`). |
-| **Multi-Tenant Data Leakage** | PostgreSQL `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` is enforced on all 6 tenant tables via a non-superuser `chainguard_app` role (`NOBYPASSRLS`). Every API transaction executes `SET LOCAL ROLE chainguard_app` and `set_config('app.current_tenant_id', <uuid>, true)`. Verified by `backend/tests/test_rls.py`. |
-| **GLiNER Model Format / Offline Fallback** | Startup loader attempts `GLINER_MODEL` (`fastino/gliner2.5-multi-v1`), falls back to `fastino/gliner2.5-small-v1`, then `urchade/gliner_multi-v2.1`, and finally a pure regex extractor if offline. |
+| **Gemini Free-Tier `HTTP 429` or Missing `GEMINI_API_KEY`** | `AsyncTokenBucket` caps outbound LLM requests at `LLM_MAX_RPM` (default 8 RPM). If the key is unset, rate-limited, or returns 400/404/429, `build_deterministic_fallback()` generates a clean mitigation summary and PO-referenced expedite email in under 50ms without stalling on retries. |
+| **Low-Confidence or Ambiguous Supplier Match** | Any alert with RRF confidence below `0.85` (or no resolved supplier) routes straight to `HITL_REVIEW`. Operators can override the supplier via **Edit Entity Mapping** in the action bar, which recalculates blast radius and backup options live and writes an entry to `audit_logs`. |
+| **OCR Noise, Typos & Conflicting ETAs** | Regex post-processing captures `PO-\d+`, `SKU-*`, and multilingual or hyphenated delay durations (`14-day`, `2 semanas`, `12天`), taking the conservative max delay when conflicting ETAs appear. `pg_trgm` trigram similarity and `pgvector` embeddings recover misspelled names like `Busan Displayz` -> `KR-BUSAN-02`. |
+| **Multi-Tenant Data Leakage** | All 6 tenant-scoped tables use PostgreSQL `FORCE ROW LEVEL SECURITY` with `app.current_tenant_id`, backed by explicit `.where(Model.tenant_id == tenant_id)` filters on every query for defense-in-depth on managed hosts like Neon. Covered by `backend/tests/test_rls.py`. |
+| **GLiNER Model Format / Offline Fallback** | In `local_ml` mode, the loader tries `GLINER_MODEL`, falls back to `urchade/gliner_multi-v2.1`, and drops down to the regex + gazetteer extractor if offline. |
 
 ---
 
-## 5. Zero-Dollar Vercel Hobby + Neon Free Deployment Guide
+## Deploying Free on Vercel Hobby + Neon
 
-Deploy ChainGuard live for **\$0 with zero credit card** using **Vercel Hobby** (React/Vite CDN + single FastAPI Python Serverless Function at `/api/index.py`, under 120 MB uncompressed with zero PyTorch) and **Neon Free** (PostgreSQL 16 + `pgvector` + `pg_trgm`).
+You can run the full stack for **$0 without a credit card** using **Vercel Hobby** (React/Vite static frontend + a single FastAPI Python Serverless Function at `/api/index.py`, ~140 MB uncompressed with no PyTorch) and **Neon Free** (PostgreSQL 16 with `pgvector` and `pg_trgm`).
 
-### Step 1: Provision Neon Free PostgreSQL
+### 1. Set Up Neon PostgreSQL
 1. Create a free project at [neon.tech](https://neon.tech) and copy the **Pooled** connection string (`...-pooler...neon.tech/neondb?sslmode=require&channel_binding=require`).
-2. ChainGuard's `normalize_database_url()` automatically converts `postgresql://` -> `postgresql+asyncpg://`, strips `sslmode`/`channel_binding`, enables TLS (`ssl=True`), sets `statement_cache_size=0`, and uses `NullPool` on Vercel.
+2. `normalize_database_url()` automatically rewrites `postgresql://` to `postgresql+asyncpg://`, strips `sslmode` and `channel_binding`, enables TLS (`ssl=True`), sets `statement_cache_size=0`, and switches to `NullPool` on Vercel.
 
-### Step 2: Deploy to Vercel Hobby
-1. Import the GitHub repository into [vercel.com](https://vercel.com) (Vercel automatically reads `vercel.json`, root `requirements.txt`, `api/index.py`, and builds `frontend/`).
-2. Add these Environment Variables in **Project Settings -> Environment Variables**:
+### 2. Deploy on Vercel
+1. Import the repo into [vercel.com](https://vercel.com). Vercel picks up `vercel.json`, root `requirements.txt`, `api/index.py`, and the `frontend/` Vite build automatically.
+2. Add these environment variables under **Project Settings -> Environment Variables**:
    ```env
    DATABASE_URL=postgresql://neondb_owner:...@ep-...-pooler...neon.tech/neondb?sslmode=require&channel_binding=require
    NLP_MODE=serverless
-   GEMINI_API_KEY=            # Optional: free Google AI Studio key (falls back deterministically if empty)
+   GEMINI_API_KEY=            # Optional: free Google AI Studio key (uses deterministic fallback if empty)
    ```
-3. Click **Deploy**.
+3. Deploy.
 
-### Step 3: Bootstrap Neon Database (One Command or Automatic)
-- **Automatic:** On the first visit to your Vercel URL, the dashboard automatically triggers `POST /api/admin/bootstrap` if 0 tenants exist, creating the schema, RLS policies, 2 tenants, 25 suppliers, 80 SKUs, 120 POs, and 15 demo incidents (zero PyTorch required).
-- **Or CLI:** Run once locally against your Neon URL:
+### 3. Bootstrap the Database
+- **Automatic:** On the first page load, if the database has 0 tenants, the frontend calls `POST /api/admin/bootstrap` to create the schema, RLS policies, 2 demo tenants, 25 suppliers, 80 SKUs, 120 POs, and 15 sample incidents (no PyTorch required).
+- **Manual CLI:** You can also run the bootstrap script directly from your machine:
   ```bash
   DATABASE_URL="postgresql://..." python backend/scripts/init_neon.py
   ```
-- **Custom Domain:** Add your domain under **Vercel -> Project Settings -> Domains** and create the prompted CNAME/A record. All frontend requests use relative `/api/*` paths, so preview URLs and custom domains work with zero CORS configuration.
+- **Custom Domain:** Add your domain in **Vercel -> Project Settings -> Domains** and add the CNAME/A record. All API calls use relative `/api/*` paths, so preview URLs and custom domains work without extra CORS config.
 
 ---
 
-## 6. One-Command Local & Oracle Always Free Deployment Guide
+## Local & Oracle Always Free (Docker) Deployment
 
 ### Prerequisites
-- Docker & Docker Compose v2
-- (Optional) Free Google AI Studio `GEMINI_API_KEY` (leave blank to run 100% deterministically at zero cost)
+- Docker and Docker Compose v2
+- (Optional) Free Google AI Studio `GEMINI_API_KEY`
 
-### Local Quickstart (One Command)
+### Local Quickstart
 ```bash
 cp .env.example .env
 # Optional: set GEMINI_API_KEY in .env
@@ -135,13 +139,13 @@ docker compose up -d --build
 ```
 - Dashboard: `http://localhost` (proxied through Caddy 2)
 - Health Check: `http://localhost/api/health`
-- First startup automatically runs `alembic upgrade head` and `python scripts/seed_chaos.py` (idempotent: seeds 2 tenants, 25 suppliers, 30+ backup suppliers, 80 SKUs, 120 active POs, and 12 pre-processed demo incidents).
+- First startup runs `alembic upgrade head` and `python scripts/seed_chaos.py` automatically (idempotent).
 
 ### Oracle Always Free (Ampere A1 ARM64, 2 OCPUs, 12 GB RAM)
 1. Provision an Ubuntu 24.04 ARM64 VM on Oracle Cloud Always Free and open ports `80` and `443` in your VCN security list.
-2. Point your domain's DNS `A` record to the VM's public IP and set `DOMAIN=chainguard.yourdomain.com` in `.env` (Caddy 2 provisions Let's Encrypt TLS automatically).
-3. Run `docker compose up -d --build`. Memory limits are tuned for 12 GB RAM (`postgres: 2g`, `backend: 4g`, `frontend: 256m`, `caddy: 256m`).
-4. Add `ORACLE_HOST`, `ORACLE_USER`, and `ORACLE_SSH_KEY` repository secrets in GitHub to enable automated CI testing + SSH deploys via `.github/workflows/deploy.yml`.
+2. Point your domain's `A` record to the VM's public IP and set `DOMAIN=chainguard.yourdomain.com` in `.env` so Caddy 2 handles Let's Encrypt TLS.
+3. Run `docker compose up -d --build`. Container memory limits are sized for 12 GB RAM (`postgres: 2g`, `backend: 4g`, `frontend: 256m`, `caddy: 256m`).
+4. Add `ORACLE_HOST`, `ORACLE_USER`, and `ORACLE_SSH_KEY` to GitHub repository secrets if you want `.github/workflows/deploy.yml` to run CI tests and SSH deploys on push to `main`.
 
 ### Running Tests & Benchmarks Locally
 ```bash
@@ -152,6 +156,6 @@ pytest -v
 python evals/run_evals.py
 ```
 
-### Pragmatic Engineering Decisions
-- **Non-Superuser RLS Role (`chainguard_app`):** Because `pgvector/pgvector:pg16` runs migrations as superuser `chainguard`, `init_rls()` creates a `NOBYPASSRLS` role (`chainguard_app`) and every tenant-scoped DB transaction runs `SET LOCAL ROLE chainguard_app` so PostgreSQL strictly enforces RLS policies without breaking migrations or seeding.
-- **GLiNER Automatic Fallback Chain:** `fastino/gliner2.5-*` uses the newer `gliner2` checkpoint layout; `extractor.py` attempts `fastino/gliner2.5-multi-v1` and `fastino/gliner2.5-small-v1` first and seamlessly falls back to `urchade/gliner_multi-v2.1` (multilingual mDeBERTa-v3) under `gliner==0.2.x` with full CPU compatibility on AMD64 and ARM64.
+### Engineering Notes
+- **Non-Superuser RLS Role (`chainguard_app`):** Local `pgvector/pgvector:pg16` runs migrations as superuser `chainguard`, which bypasses RLS by default. `init_rls()` creates a `NOBYPASSRLS` role (`chainguard_app`) and switches into it per transaction via `SET LOCAL ROLE` when permitted, while falling back to `app.current_tenant_id` + explicit `tenant_id` filters on managed hosts like Neon.
+- **GLiNER Model Fallback:** `fastino/gliner2.5-*` uses the newer `gliner2` checkpoint layout. `extractor.py` tries the configured model first and falls back to `urchade/gliner_multi-v2.1` (multilingual mDeBERTa-v3) under `gliner==0.2.x` so CPU inference works on both AMD64 and ARM64.
