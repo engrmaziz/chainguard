@@ -52,6 +52,13 @@ def test_multilingual_language_detection_and_delay_parsing():
 
     assert parse_delay_days([], "Retraso confirmado de 2 semanas en aduana") == 14
     assert parse_delay_days([], "预计延误12天") == 12
+    assert parse_delay_days([], "Uppsala Precision Optics reports a 14-day production halt") == 14
+    assert parse_delay_days([], "Carrier warns of a 2-week vessel delay") == 14
+
+    ents = get_extractor().extract("Uppsala Precision Optics reports a 14-day production halt.")
+    delay_ents = [e for e in ents if e["label"] == "delay_days"]
+    assert len(delay_ents) == 1
+    assert delay_ents[0]["text"] == "14-day"
 
 
 async def test_hybrid_rrf_resolves_messy_supplier_name():

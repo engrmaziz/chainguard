@@ -28,7 +28,7 @@ EXTRACTION_LABELS: list[str] = [
 PO_REGEX = re.compile(r"\bPO[-\s]?\d{4,8}\b", re.IGNORECASE)
 SKU_REGEX = re.compile(r"\bSKU[-\s]?[A-Z0-9]{2,6}(?:-[A-Z0-9]{2,6})?\b", re.IGNORECASE)
 DELAY_REGEX = re.compile(
-    r"\b(\d{1,3})\s*(?:-\s*\d{1,3}\s*)?(?:calendar\s+|business\s+|working\s+)?(days?|weeks?|wks?|d[ií]as?|semanas?|Tage?n?|Wochen?)\b"
+    r"\b(\d{1,3})(?:\s*-\s*\d{1,3})?[\s-]*(?:(?:calendar|business|working)[\s-]+)?(days?|weeks?|wks?|d[ií]as?|semanas?|Tage?n?|Wochen?)\b"
     r"|(\d{1,3})\s*(天|周|星期)",
     re.IGNORECASE,
 )
