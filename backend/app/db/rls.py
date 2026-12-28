@@ -7,6 +7,7 @@ and Neon Free (where `neondb_owner` may not have CREATEROLE privileges).
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from collections.abc import AsyncGenerator
 
@@ -106,16 +107,20 @@ async def init_rls(engine: AsyncEngine) -> None:
 
 
 async def _check_rls_role_available(session: AsyncSession) -> bool:
-    """Check once whether chainguard_app role exists and can be assumed."""
+    """Check once whether current_user can assume chainguard_app (skipped on Vercel)."""
     global _rls_role_available
+    if os.getenv("VERCEL") == "1":
+        return False
     if _rls_role_available is not None:
         return _rls_role_available
     res = await session.execute(
         text(
             """
-            SELECT EXISTS(
-                SELECT 1 FROM pg_roles WHERE rolname = :r
-            )
+            SELECT CASE
+                WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :r)
+                THEN pg_has_role(current_user, :r, 'MEMBER')
+                ELSE false
+            END
             """
         ),
         {"r": RLS_ROLE_NAME},
@@ -125,9 +130,9 @@ async def _check_rls_role_available(session: AsyncSession) -> bool:
 
 
 async def set_tenant_context(session: AsyncSession, tenant_id: uuid.UUID | str) -> None:
-    """Set transaction-local app.current_tenant_id and assume chainguard_app role when present."""
+    """Set transaction-local app.current_tenant_id and assume chainguard_app only when permitted."""
     parsed = str(uuid.UUID(str(tenant_id)))
-    if await _check_rls_role_available(session):
+    if os.getenv("VERCEL") != "1" and await _check_rls_role_available(session):
         await session.execute(text(f"SET LOCAL ROLE {RLS_ROLE_NAME}"))
     await session.execute(
         text("SELECT set_config('app.current_tenant_id', :tenant_id, true)"),

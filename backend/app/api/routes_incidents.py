@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import uuid
 from collections import defaultdict
 from typing import Any
@@ -162,15 +163,36 @@ async def bootstrap_neon_db() -> dict[str, Any]:
 async def stream_incidents(
     tenant_id: str | None = Query(default=None),
 ) -> StreamingResponse:
-    """Server-Sent Events endpoint for live disruption queue updates."""
+    """Server-Sent Events endpoint for live disruption queue updates.
+
+    On Vercel Serverless (VERCEL=1), emits a single connected event instructing
+    the client to use 10s polling and closes cleanly to avoid 60s function timeouts.
+    """
     resolved = str(resolve_tenant_id(tenant_id))
+
+    if os.getenv("VERCEL") == "1":
+        async def serverless_one_shot():
+            yield (
+                "event: connected\n"
+                f"data: {json.dumps({'tenant_id': resolved, 'status': 'connected', 'mode': 'polling'})}\n\n"
+            )
+
+        return StreamingResponse(
+            serverless_one_shot(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
     queue = broadcaster.subscribe(resolved)
 
     async def event_generator():
         try:
             yield (
                 "event: connected\n"
-                f"data: {json.dumps({'tenant_id': resolved, 'status': 'subscribed'})}\n\n"
+                f"data: {json.dumps({'tenant_id': resolved, 'status': 'subscribed', 'mode': 'sse'})}\n\n"
             )
             while True:
                 try:

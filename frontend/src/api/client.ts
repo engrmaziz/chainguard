@@ -109,10 +109,30 @@ export const apiClient = {
     };
 
     let es: EventSource | null = null;
+    const closeAndPoll = () => {
+      if (es) {
+        es.close();
+        es = null;
+      }
+      startPollingFallback();
+    };
+
     try {
       es = new EventSource(
         `${API_BASE}/incidents/stream?tenant_id=${encodeURIComponent(tenantId)}`
       );
+
+      es.addEventListener("connected", (e: MessageEvent) => {
+        try {
+          const info = JSON.parse(e.data) as { mode?: string };
+          if (info.mode === "polling") {
+            // Vercel serverless closed cleanly -> switch to 10s polling without SSE reconnect loop
+            closeAndPoll();
+          }
+        } catch {
+          // ignore
+        }
+      });
 
       es.addEventListener("incident_created", (e: MessageEvent) => {
         try {
@@ -132,11 +152,7 @@ export const apiClient = {
 
       es.onerror = () => {
         // Serverless timeout or network disconnect -> close SSE and fall back to 10s polling
-        if (es) {
-          es.close();
-          es = null;
-        }
-        startPollingFallback();
+        closeAndPoll();
       };
     } catch {
       startPollingFallback();
