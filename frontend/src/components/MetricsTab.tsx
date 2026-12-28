@@ -215,15 +215,122 @@ export const MetricsTab: React.FC<Props> = ({ metrics }) => {
         </div>
       </div>
 
-      {/* Latest Benchmark Markdown Output */}
+      {/* Latest Benchmark Rendered as Styled Dark-Mode HTML Table */}
       {metrics.latest_benchmark_md && (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-3">
-            Automated 50-Case Golden Benchmark (evals/latest_benchmark.md)
+        <BenchmarkTable markdown={metrics.latest_benchmark_md} />
+      )}
+    </div>
+  );
+};
+
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-zinc-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px] text-indigo-300"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+const BenchmarkTable: React.FC<{ markdown: string }> = ({ markdown }) => {
+  const lines = markdown
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const metaLine = lines.find((l) => l.startsWith("_") && l.endsWith("_"));
+  const tableLines = lines.filter((l) => l.startsWith("|") && l.endsWith("|"));
+  const bulletLines = lines.filter((l) => l.startsWith("- "));
+
+  const parseRow = (line: string) =>
+    line
+      .slice(1, -1)
+      .split("|")
+      .map((cell) => cell.trim());
+
+  const headers = tableLines.length > 0 ? parseRow(tableLines[0]) : [];
+  const rows = tableLines
+    .slice(1)
+    .filter((l) => !/^\|[\s:|-]+\|$/.test(l))
+    .map(parseRow);
+
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
+          Automated 50-Case Golden Benchmark
+        </div>
+        {metaLine && (
+          <div className="text-[11px] text-zinc-400">
+            {renderInlineMarkdown(metaLine.slice(1, -1))}
           </div>
-          <pre className="whitespace-pre-wrap font-mono text-xs text-zinc-300 leading-relaxed overflow-x-auto">
-            {metrics.latest_benchmark_md}
-          </pre>
+        )}
+      </div>
+
+      {headers.length > 0 && rows.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950/70">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-zinc-900 text-zinc-400 border-b border-zinc-800 uppercase text-[10px] tracking-wider">
+              <tr>
+                {headers.map((h, i) => (
+                  <th
+                    key={i}
+                    className={`py-2.5 px-4 ${i > 0 ? "text-right" : ""}`}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/70">
+              {rows.map((cells, rIdx) => (
+                <tr key={rIdx} className="hover:bg-zinc-900/60 transition-colors">
+                  {cells.map((cell, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className={`py-2.5 px-4 ${
+                        cIdx === 0
+                          ? "text-zinc-200 font-medium"
+                          : cIdx === 1
+                            ? "text-right font-mono text-emerald-300"
+                            : "text-right font-mono text-zinc-400"
+                      }`}
+                    >
+                      {renderInlineMarkdown(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {bulletLines.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+          {bulletLines.map((b, idx) => (
+            <div
+              key={idx}
+              className="rounded-md border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-[11px] text-zinc-300"
+            >
+              {renderInlineMarkdown(b.slice(2))}
+            </div>
+          ))}
         </div>
       )}
     </div>

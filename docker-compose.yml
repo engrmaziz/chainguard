@@ -27,7 +27,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://chainguard:chainguard_dev@postgres:5432/chainguard}
       NLP_MODE: ${NLP_MODE:-local_ml}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       GLINER_MODEL: ${GLINER_MODEL:-fastino/gliner2.5-multi-v1}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
       CONFIDENCE_AUTO_THRESHOLD: ${CONFIDENCE_AUTO_THRESHOLD:-0.85}

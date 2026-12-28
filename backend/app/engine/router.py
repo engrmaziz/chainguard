@@ -74,7 +74,11 @@ async def process_disruption_event(
         from app.db.models import Supplier
 
         sup_rows = (
-            await session.execute(select(Supplier.name, Supplier.aliases, Supplier.erp_code))
+            await session.execute(
+                select(Supplier.name, Supplier.aliases, Supplier.erp_code).where(
+                    Supplier.tenant_id == tenant_id
+                )
+            )
         ).all()
         gazetteer = []
         for s_name, s_aliases, s_erp in sup_rows:
@@ -85,9 +89,9 @@ async def process_disruption_event(
 
     entities = get_extractor().extract(raw_text, supplier_gazetteer=gazetteer)
 
-    # 2. Hybrid entity resolution (pg_trgm + pgvector RRF)
+    # 2. Hybrid entity resolution (pg_trgm + pgvector RRF) with explicit tenant_id filter
     supplier, confidence, top_candidates = await resolve_supplier(
-        session, entities, raw_text
+        session, entities, raw_text, tenant_id=tenant_id
     )
 
     has_po_or_sku = any(
@@ -127,6 +131,9 @@ async def process_disruption_event(
         severity=triage.severity,
     )
 
+    # Measure core NLP + Resolution + Blast-Radius pipeline latency separately from optional LLM call
+    latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
+
     # 6. Conditional LLM synthesis (ONLY for HITL_REVIEW)
     recommended_action: dict[str, Any] = {
         "triage_reasons": triage.reasons,
@@ -160,8 +167,6 @@ async def process_disruption_event(
             f"Subject: {synthesis.expedite_email_subject}\n\n"
             f"{synthesis.expedite_email_body}"
         )
-
-    latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
 
     event = DisruptionEvent(
         tenant_id=tenant_id,

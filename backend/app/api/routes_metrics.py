@@ -39,8 +39,12 @@ async def get_metrics(
     db: tuple[AsyncSession, uuid.UUID] = Depends(get_tenant_db),
 ) -> dict[str, Any]:
     """Return live latency, routing breakdown, NLP offload rate, and unit economics."""
-    session, _tenant_id = db
-    events = (await session.execute(select(DisruptionEvent))).scalars().all()
+    session, tenant_id = db
+    events = (
+        await session.execute(
+            select(DisruptionEvent).where(DisruptionEvent.tenant_id == tenant_id)
+        )
+    ).scalars().all()
 
     total = len(events)
     hitl_count = sum(1 for e in events if e.routing_decision == RoutingDecision.HITL_REVIEW)

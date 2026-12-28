@@ -135,10 +135,11 @@ async def resolve_supplier(
     session: AsyncSession,
     entities: list[dict[str, Any]],
     raw_text: str,
+    tenant_id: uuid.UUID | None = None,
 ) -> tuple[Supplier | None, float, list[dict[str, Any]]]:
     """
     Entity resolution supporting both serverless (pg_trgm similarity + word_similarity)
-    and local_ml (pg_trgm + pgvector RRF).
+    and local_ml (pg_trgm + pgvector RRF) with explicit defense-in-depth tenant_id filtering.
     """
     settings = get_settings()
     is_serverless = settings.effective_nlp_mode != "local_ml"
@@ -171,6 +172,11 @@ async def resolve_supplier(
             .join(Supplier, PurchaseOrder.supplier_id == Supplier.id)
             .where(PurchaseOrder.po_number.in_(po_mentions))
         )
+        if tenant_id is not None:
+            po_stmt = po_stmt.where(
+                PurchaseOrder.tenant_id == tenant_id,
+                Supplier.tenant_id == tenant_id,
+            )
         po_res = await session.execute(po_stmt)
         row = po_res.first()
         if row is not None:
@@ -198,9 +204,14 @@ async def resolve_supplier(
             .join(PurchaseOrder, PurchaseOrder.supplier_id == Supplier.id)
             .join(SKU, PurchaseOrder.sku_id == SKU.id)
             .where(SKU.sku_code.in_(sku_mentions))
-            .limit(1)
         )
-        sku_sup = (await session.execute(sku_stmt)).scalar_one_or_none()
+        if tenant_id is not None:
+            sku_stmt = sku_stmt.where(
+                Supplier.tenant_id == tenant_id,
+                PurchaseOrder.tenant_id == tenant_id,
+                SKU.tenant_id == tenant_id,
+            )
+        sku_sup = (await session.execute(sku_stmt.limit(1))).scalar_one_or_none()
         if sku_sup is not None:
             cand = ResolutionCandidate(
                 supplier_id=sku_sup.id,
@@ -214,7 +225,7 @@ async def resolve_supplier(
                 confidence=0.92,
             )
             return sku_sup, 0.92, [cand.to_dict()]
-        query_text = raw_text[:180].strip()
+        query_text = raw_text[:200].strip()
         is_port_only = False
     elif port_mentions:
         query_text = raw_text[:200].strip()
@@ -226,9 +237,12 @@ async def resolve_supplier(
     if not query_text:
         return None, 0.0, []
 
+    tenant_clause = "WHERE s.tenant_id = :tenant_id" if tenant_id is not None else ""
+    tenant_and_clause = "AND s.tenant_id = :tenant_id" if tenant_id is not None else ""
+
     # Step 1: Lexical search via pg_trgm similarity() + word_similarity() across name, aliases, erp_code
     lexical_sql = text(
-        """
+        f"""
         SELECT
             s.id,
             s.erp_code,
@@ -255,15 +269,21 @@ async def resolve_supplier(
                 CASE WHEN :allow_port THEN similarity(lower(s.primary_port), lower(:q)) * 0.72 ELSE 0.0 END
             ) AS lex_score
         FROM suppliers s
+        {tenant_clause}
         ORDER BY lex_score DESC
         LIMIT 5
         """
     )
-    lex_rows = (
-        await session.execute(
-            lexical_sql, {"q": query_text, "allow_port": is_port_only}
-        )
-    ).mappings().all()
+    lex_params: dict[str, Any] = {"q": query_text, "allow_port": is_port_only}
+    if tenant_id is not None:
+        lex_params["tenant_id"] = tenant_id
+    lex_rows = (await session.execute(lexical_sql, lex_params)).mappings().all()
+
+    async def _fetch_supplier(sup_id: uuid.UUID) -> Supplier | None:
+        s_stmt = select(Supplier).where(Supplier.id == sup_id)
+        if tenant_id is not None:
+            s_stmt = s_stmt.where(Supplier.tenant_id == tenant_id)
+        return (await session.execute(s_stmt)).scalar_one_or_none()
 
     # Serverless fast path: pg_trgm lexical + word_similarity only (zero PyTorch)
     if is_serverless:
@@ -293,7 +313,7 @@ async def resolve_supplier(
 
         best = candidates[0]
         best_supplier = (
-            await session.get(Supplier, best.supplier_id)
+            await _fetch_supplier(best.supplier_id)
             if best.confidence >= 0.40
             else None
         )
@@ -303,7 +323,7 @@ async def resolve_supplier(
     query_vec = get_embedder().embed(query_text)
     vec_literal = _format_pgvector(query_vec)
     vector_sql = text(
-        """
+        f"""
         SELECT
             s.id,
             s.erp_code,
@@ -313,11 +333,15 @@ async def resolve_supplier(
             GREATEST(0.0, 1.0 - (s.name_embedding <=> CAST(:qvec AS vector))) AS vec_score
         FROM suppliers s
         WHERE s.name_embedding IS NOT NULL
+        {tenant_and_clause}
         ORDER BY s.name_embedding <=> CAST(:qvec AS vector) ASC
         LIMIT 5
         """
     )
-    vec_rows = (await session.execute(vector_sql, {"qvec": vec_literal})).mappings().all()
+    vec_params: dict[str, Any] = {"qvec": vec_literal}
+    if tenant_id is not None:
+        vec_params["tenant_id"] = tenant_id
+    vec_rows = (await session.execute(vector_sql, vec_params)).mappings().all()
 
     # Step 3: Reciprocal Rank Fusion (RRF, k=60)
     fused: dict[uuid.UUID, dict[str, Any]] = {}
@@ -396,7 +420,7 @@ async def resolve_supplier(
     best = top_candidates[0]
 
     best_supplier = (
-        await session.get(Supplier, best.supplier_id)
+        await _fetch_supplier(best.supplier_id)
         if best.confidence >= 0.35
         else None
     )

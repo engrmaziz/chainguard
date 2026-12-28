@@ -85,8 +85,17 @@ async def simulate_random_chaos(
         raw_text=raw_text,
         source_type=source_type,
     )
+    from sqlalchemy import select
+
     sup = (
-        await session.get(Supplier, event.resolved_supplier_id)
+        (
+            await session.execute(
+                select(Supplier).where(
+                    Supplier.id == event.resolved_supplier_id,
+                    Supplier.tenant_id == tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
         if event.resolved_supplier_id
         else None
     )

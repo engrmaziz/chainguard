@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     )
     nlp_mode: str = "serverless"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-2.5-flash"
     gliner_model: str = "fastino/gliner2.5-multi-v1"
     gliner_fallback_model: str = "fastino/gliner2.5-small-v1"
     embedding_model: str = "BAAI/bge-small-en-v1.5"

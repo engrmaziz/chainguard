@@ -176,6 +176,9 @@ def build_deterministic_fallback(
     )
 
 
+DEFAULT_STABLE_GEMINI_MODEL = "gemini-2.5-flash"
+
+
 async def synthesize_mitigation(
     raw_text: str,
     blast_radius: BlastRadiusResult,
@@ -185,7 +188,8 @@ async def synthesize_mitigation(
 ) -> tuple[MitigationSynthesis, bool]:
     """
     Generate structured mitigation & expedite email using Gemini (google-genai SDK)
-    with token-bucket rate limiting and deterministic fallback on missing key or HTTP 429.
+    with token-bucket rate limiting and fast (<50ms) deterministic fallback on
+    missing key, HTTP 400/404/429, or network error.
 
     Returns: (MitigationSynthesis, llm_invoked_live)
     """
@@ -199,10 +203,10 @@ async def synthesize_mitigation(
         )
 
     limiter = get_rate_limiter()
-    acquired = await limiter.acquire(timeout_seconds=1.5)
+    acquired = await limiter.acquire(timeout_seconds=0.05)
     if not acquired:
         logger.warning(
-            "LLM rate limit (%d RPM) reached; falling back to deterministic synthesis",
+            "LLM rate limit (%d RPM) reached; falling back immediately to deterministic synthesis",
             settings.llm_max_rpm,
         )
         return (
@@ -221,14 +225,21 @@ async def synthesize_mitigation(
         f"{json.dumps(blast_radius.to_dict(), indent=2)}\n"
     )
 
+    configured_model = (settings.gemini_model or "").strip() or DEFAULT_STABLE_GEMINI_MODEL
+
     try:
         from google import genai  # type: ignore
         from google.genai import types  # type: ignore
 
-        def _call_gemini() -> str:
-            client = genai.Client(api_key=api_key)
+        def _invoke_model(model_name: str) -> str:
+            # Disable slow SDK retry loops on 400/404/429 and enforce tight timeout
+            http_opts = types.HttpOptions(
+                timeout=4500,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            )
+            client = genai.Client(api_key=api_key, http_options=http_opts)
             resp = client.models.generate_content(
-                model=settings.gemini_model,
+                model=model_name,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -238,12 +249,31 @@ async def synthesize_mitigation(
             )
             return resp.text or ""
 
-        raw_json = await asyncio.to_thread(_call_gemini)
+        try:
+            raw_json = await asyncio.to_thread(_invoke_model, configured_model)
+        except Exception as first_exc:
+            err_msg = str(first_exc)
+            is_not_found = "404" in err_msg or "not found" in err_msg.lower()
+            if is_not_found and configured_model != DEFAULT_STABLE_GEMINI_MODEL:
+                logger.warning(
+                    "Configured GEMINI_MODEL '%s' returned 404 (%s); retrying once with '%s'",
+                    configured_model,
+                    err_msg,
+                    DEFAULT_STABLE_GEMINI_MODEL,
+                )
+                raw_json = await asyncio.to_thread(
+                    _invoke_model, DEFAULT_STABLE_GEMINI_MODEL
+                )
+            else:
+                raise
+
         parsed = MitigationSynthesis.model_validate_json(raw_json)
         return parsed, True
     except Exception as exc:
         logger.warning(
-            "Gemini synthesis failed (%s); falling back to deterministic template", exc
+            "Gemini synthesis fallback triggered [%s]: %s",
+            type(exc).__name__,
+            exc,
         )
         return (
             build_deterministic_fallback(raw_text, blast_radius, severity, tenant_name),

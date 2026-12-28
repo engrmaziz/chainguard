@@ -131,10 +131,14 @@ async def list_tenants(session: AsyncSession = Depends(get_raw_session)) -> list
 async def list_suppliers(
     db: tuple[AsyncSession, uuid.UUID] = Depends(get_tenant_db),
 ) -> list[dict[str, Any]]:
-    """List all suppliers visible to the active tenant (RLS-enforced)."""
-    session, _tenant_id = db
+    """List all suppliers visible to the active tenant (RLS + explicit tenant_id filter)."""
+    session, tenant_id = db
     rows = (
-        await session.execute(select(Supplier).order_by(Supplier.name.asc()))
+        await session.execute(
+            select(Supplier)
+            .where(Supplier.tenant_id == tenant_id)
+            .order_by(Supplier.name.asc())
+        )
     ).scalars().all()
     return [
         {
@@ -217,6 +221,34 @@ async def stream_incidents(
     )
 
 
+async def _get_tenant_event(
+    session: AsyncSession, event_id: uuid.UUID, tenant_id: uuid.UUID
+) -> DisruptionEvent | None:
+    return (
+        await session.execute(
+            select(DisruptionEvent).where(
+                DisruptionEvent.id == event_id,
+                DisruptionEvent.tenant_id == tenant_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def _get_tenant_supplier(
+    session: AsyncSession, supplier_id: uuid.UUID | None, tenant_id: uuid.UUID
+) -> Supplier | None:
+    if supplier_id is None:
+        return None
+    return (
+        await session.execute(
+            select(Supplier).where(
+                Supplier.id == supplier_id,
+                Supplier.tenant_id == tenant_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+
 @router.get("/incidents")
 async def list_incidents(
     routing_decision: RoutingDecision | None = Query(default=None),
@@ -225,10 +257,15 @@ async def list_incidents(
     db: tuple[AsyncSession, uuid.UUID] = Depends(get_tenant_db),
 ) -> list[dict[str, Any]]:
     """Return live disruption queue sorted by revenue_at_risk_usd descending."""
-    session, _tenant_id = db
+    session, tenant_id = db
     stmt = (
         select(DisruptionEvent, Supplier)
-        .outerjoin(Supplier, DisruptionEvent.resolved_supplier_id == Supplier.id)
+        .outerjoin(
+            Supplier,
+            (DisruptionEvent.resolved_supplier_id == Supplier.id)
+            & (Supplier.tenant_id == tenant_id),
+        )
+        .where(DisruptionEvent.tenant_id == tenant_id)
         .order_by(
             desc(DisruptionEvent.revenue_at_risk_usd),
             desc(DisruptionEvent.created_at),
@@ -250,19 +287,18 @@ async def get_incident(
     db: tuple[AsyncSession, uuid.UUID] = Depends(get_tenant_db),
 ) -> dict[str, Any]:
     """Fetch a single incident with full details and its audit logs."""
-    session, _tenant_id = db
-    ev = await session.get(DisruptionEvent, event_id)
+    session, tenant_id = db
+    ev = await _get_tenant_event(session, event_id, tenant_id)
     if ev is None:
         raise HTTPException(status_code=404, detail="Incident not found")
-    sup = (
-        await session.get(Supplier, ev.resolved_supplier_id)
-        if ev.resolved_supplier_id
-        else None
-    )
+    sup = await _get_tenant_supplier(session, ev.resolved_supplier_id, tenant_id)
     logs = (
         await session.execute(
             select(AuditLog)
-            .where(AuditLog.event_id == ev.id)
+            .where(
+                AuditLog.tenant_id == tenant_id,
+                AuditLog.event_id == ev.id,
+            )
             .order_by(desc(AuditLog.created_at))
         )
     ).scalars().all()
@@ -293,11 +329,7 @@ async def ingest_incident(
         raw_text=payload.raw_text,
         source_type=payload.source_type,
     )
-    sup = (
-        await session.get(Supplier, event.resolved_supplier_id)
-        if event.resolved_supplier_id
-        else None
-    )
+    sup = await _get_tenant_supplier(session, event.resolved_supplier_id, tenant_id)
     serialized = serialize_event(event, sup)
     await broadcaster.publish(str(tenant_id), "incident_created", serialized)
     return serialized
@@ -311,7 +343,7 @@ async def approve_incident(
 ) -> dict[str, Any]:
     """Approve mitigation, update affected POs to SPLIT_EXPEDITED, and write audit log."""
     session, tenant_id = db
-    ev = await session.get(DisruptionEvent, event_id)
+    ev = await _get_tenant_event(session, event_id, tenant_id)
     if ev is None:
         raise HTTPException(status_code=404, detail="Incident not found")
 
@@ -324,6 +356,7 @@ async def approve_incident(
         pos = (
             await session.execute(
                 select(PurchaseOrder).where(
+                    PurchaseOrder.tenant_id == tenant_id,
                     PurchaseOrder.supplier_id == ev.resolved_supplier_id,
                     PurchaseOrder.status.in_([POStatus.IN_TRANSIT, POStatus.DELAYED]),
                 )
@@ -348,11 +381,7 @@ async def approve_incident(
     )
     await session.flush()
 
-    sup = (
-        await session.get(Supplier, ev.resolved_supplier_id)
-        if ev.resolved_supplier_id
-        else None
-    )
+    sup = await _get_tenant_supplier(session, ev.resolved_supplier_id, tenant_id)
     serialized = serialize_event(ev, sup)
     await broadcaster.publish(str(tenant_id), "incident_updated", serialized)
     return serialized
@@ -366,11 +395,11 @@ async def edit_incident_mapping(
 ) -> dict[str, Any]:
     """Override resolved supplier, recalculate blast radius & backup options live, and write audit log."""
     session, tenant_id = db
-    ev = await session.get(DisruptionEvent, event_id)
+    ev = await _get_tenant_event(session, event_id, tenant_id)
     if ev is None:
         raise HTTPException(status_code=404, detail="Incident not found")
 
-    new_supplier = await session.get(Supplier, payload.supplier_id)
+    new_supplier = await _get_tenant_supplier(session, payload.supplier_id, tenant_id)
     if new_supplier is None:
         raise HTTPException(status_code=404, detail="Supplier not found in tenant")
 
@@ -446,7 +475,7 @@ async def dismiss_incident(
 ) -> dict[str, Any]:
     """Dismiss incident as false alarm / non-actionable and write audit log."""
     session, tenant_id = db
-    ev = await session.get(DisruptionEvent, event_id)
+    ev = await _get_tenant_event(session, event_id, tenant_id)
     if ev is None:
         raise HTTPException(status_code=404, detail="Incident not found")
 
@@ -464,11 +493,7 @@ async def dismiss_incident(
     )
     await session.flush()
 
-    sup = (
-        await session.get(Supplier, ev.resolved_supplier_id)
-        if ev.resolved_supplier_id
-        else None
-    )
+    sup = await _get_tenant_supplier(session, ev.resolved_supplier_id, tenant_id)
     serialized = serialize_event(ev, sup)
     await broadcaster.publish(str(tenant_id), "incident_updated", serialized)
     return serialized
@@ -480,10 +505,13 @@ async def list_audit_logs(
     db: tuple[AsyncSession, uuid.UUID] = Depends(get_tenant_db),
 ) -> list[dict[str, Any]]:
     """Return tenant-scoped audit trail sorted newest first."""
-    session, _tenant_id = db
+    session, tenant_id = db
     rows = (
         await session.execute(
-            select(AuditLog).order_by(desc(AuditLog.created_at)).limit(limit)
+            select(AuditLog)
+            .where(AuditLog.tenant_id == tenant_id)
+            .order_by(desc(AuditLog.created_at))
+            .limit(limit)
         )
     ).scalars().all()
     return [

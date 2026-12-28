@@ -90,6 +90,13 @@ export const App: React.FC = () => {
 
   // Load tenant data & subscribe to live SSE with automatic 10s polling fallback
   useEffect(() => {
+    // Clear previous tenant state immediately so stale incidents never flash across tenants
+    setSelectedId(null);
+    setIncidents([]);
+    setSuppliers([]);
+    setMetrics(null);
+    setAuditLogs([]);
+
     loadTenantData(activeTenantId);
 
     const upsertEvent = (ev: DisruptionEvent) => {

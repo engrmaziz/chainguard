@@ -135,6 +135,8 @@ async def calculate_blast_radius(
         select(PurchaseOrder, SKU)
         .join(SKU, PurchaseOrder.sku_id == SKU.id)
         .where(
+            PurchaseOrder.tenant_id == supplier.tenant_id,
+            SKU.tenant_id == supplier.tenant_id,
             PurchaseOrder.supplier_id == supplier.id,
             PurchaseOrder.status.in_([POStatus.IN_TRANSIT, POStatus.DELAYED]),
         )
@@ -184,7 +186,8 @@ async def calculate_blast_radius(
 
     # Query backup suppliers and rank Air vs Sea options by Net Savings
     backup_stmt = select(BackupSupplier).where(
-        BackupSupplier.primary_supplier_id == supplier.id
+        BackupSupplier.tenant_id == supplier.tenant_id,
+        BackupSupplier.primary_supplier_id == supplier.id,
     )
     backups = (await session.execute(backup_stmt)).scalars().all()
 
