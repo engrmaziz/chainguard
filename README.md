@@ -12,9 +12,7 @@ ChainGuard uses a hybrid pipeline that runs on standard CPUs. Local NER (`GLiNER
 
 ## Product Demo
 
-<!-- DRAG AND DROP demo/chainguard_demo_web.mp4 HERE IN GITHUB WEB EDITOR -->
-
----
+https://github.com/user-attachments/assets/9d5175b8-72ca-48a7-b0a2-eb3d4216b8d3
 
 ## Architecture & Data Flow
 
