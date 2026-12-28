@@ -34,6 +34,11 @@ async function apiFetch<T>(
 }
 
 export const apiClient = {
+  bootstrapIfEmpty: () =>
+    apiFetch<{ status: string }>("/admin/bootstrap", null, {
+      method: "POST",
+    }),
+
   getTenants: () => apiFetch<Tenant[]>("/tenants", null),
 
   getSuppliers: (tenantId: string) =>
@@ -79,8 +84,72 @@ export const apiClient = {
   getAuditLogs: (tenantId: string) =>
     apiFetch<AuditLogEntry[]>("/audit-logs", tenantId),
 
-  createEventStream: (tenantId: string) =>
-    new EventSource(
-      `${API_BASE}/incidents/stream?tenant_id=${encodeURIComponent(tenantId)}`
-    ),
+  /**
+   * Subscribe to SSE stream with automatic fallback to 10-second polling
+   * when serverless functions (e.g. Vercel) close long-lived connections.
+   */
+  subscribeLiveUpdates: (
+    tenantId: string,
+    callbacks: {
+      onCreated: (ev: DisruptionEvent) => void;
+      onUpdated: (ev: DisruptionEvent) => void;
+      onPollRefresh: () => void;
+    }
+  ): (() => void) => {
+    let pollTimer: number | null = null;
+    let closed = false;
+
+    const startPollingFallback = () => {
+      if (closed || pollTimer !== null) return;
+      pollTimer = window.setInterval(() => {
+        if (!closed) {
+          callbacks.onPollRefresh();
+        }
+      }, 10000);
+    };
+
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(
+        `${API_BASE}/incidents/stream?tenant_id=${encodeURIComponent(tenantId)}`
+      );
+
+      es.addEventListener("incident_created", (e: MessageEvent) => {
+        try {
+          callbacks.onCreated(JSON.parse(e.data) as DisruptionEvent);
+        } catch {
+          // ignore malformed SSE frame
+        }
+      });
+
+      es.addEventListener("incident_updated", (e: MessageEvent) => {
+        try {
+          callbacks.onUpdated(JSON.parse(e.data) as DisruptionEvent);
+        } catch {
+          // ignore malformed SSE frame
+        }
+      });
+
+      es.onerror = () => {
+        // Serverless timeout or network disconnect -> close SSE and fall back to 10s polling
+        if (es) {
+          es.close();
+          es = null;
+        }
+        startPollingFallback();
+      };
+    } catch {
+      startPollingFallback();
+    }
+
+    return () => {
+      closed = true;
+      if (es) {
+        es.close();
+      }
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+      }
+    };
+  },
 };

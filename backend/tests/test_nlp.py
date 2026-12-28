@@ -101,3 +101,25 @@ def test_triage_false_alarm_vs_critical():
     assert res_crit.is_false_alarm is False
     assert res_crit.severity == Severity.CRITICAL
     assert res_crit.delay_days == 18
+
+
+def test_neon_url_normalization():
+    from app.db.session import normalize_database_url
+
+    neon_url = (
+        "postgresql://neondb_owner:secret@ep-cool-leaf-12345-pooler.us-east-2.aws.neon.tech/"
+        "neondb?sslmode=require&channel_binding=require"
+    )
+    clean, kwargs = normalize_database_url(neon_url)
+    assert clean.startswith("postgresql+asyncpg://")
+    assert "sslmode" not in clean
+    assert "channel_binding" not in clean
+    assert kwargs["ssl"] is True
+    assert kwargs["statement_cache_size"] == 0
+
+    local_clean, local_kwargs = normalize_database_url(
+        "postgresql+asyncpg://chainguard:chainguard_dev@localhost:5432/chainguard"
+    )
+    assert local_clean.startswith("postgresql+asyncpg://")
+    assert local_kwargs == {}
+

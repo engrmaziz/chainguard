@@ -1,8 +1,9 @@
-"""ChainGuard FastAPI application entrypoint."""
+"""ChainGuard FastAPI application entrypoint (Local Docker + Vercel Serverless)."""
 
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -26,17 +27,24 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize DB, RLS policies, and CPU NLP singletons on startup."""
-    logger.info("Starting ChainGuard backend...")
-    await init_db()
-    await init_rls(get_engine())
-    # Preload CPU NLP models once at startup
-    get_extractor().load()
-    get_embedder().load()
+    """Initialize DB, RLS policies, and (in local_ml mode only) preload CPU NLP models."""
+    settings = get_settings()
+    mode = settings.effective_nlp_mode
+    logger.info("Starting ChainGuard backend (NLP_MODE=%s)...", mode)
+
+    # Skip heavy DDL on Vercel cold starts if DB is already migrated; init_db is idempotent locally
+    if os.getenv("VERCEL") != "1":
+        await init_db()
+        await init_rls(get_engine())
+
+    if mode == "local_ml":
+        get_extractor().load()
+        get_embedder().load()
+
     logger.info(
-        "ChainGuard ready (NER=%s, Embedder=%s)",
+        "ChainGuard ready (NLP_MODE=%s, NER=%s)",
+        mode,
         get_extractor().model_name,
-        get_settings().embedding_model,
     )
     yield
     await dispose_engine()
@@ -64,12 +72,14 @@ app.include_router(simulate_router, prefix="/api")
 
 @app.get("/api/health", tags=["health"])
 async def health_check() -> dict[str, str]:
-    """Liveness & model status endpoint."""
+    """Liveness & active NLP mode status endpoint."""
     settings = get_settings()
+    mode = settings.effective_nlp_mode
     return {
         "status": "ok",
         "service": "chainguard",
+        "nlp_mode": mode,
         "ner_model": get_extractor().model_name,
-        "embedding_model": settings.embedding_model,
+        "embedding_model": settings.embedding_model if mode == "local_ml" else "pg_trgm",
         "llm_model": settings.gemini_model,
     }

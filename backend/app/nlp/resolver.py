@@ -1,4 +1,7 @@
-"""Hybrid Entity Resolution combining pg_trgm lexical search and pgvector dense search via RRF."""
+"""Dual-mode Entity Resolution:
+- NLP_MODE=serverless: PostgreSQL pg_trgm similarity() + word_similarity() + exact PO/SKU lookup (zero PyTorch).
+- NLP_MODE=local_ml: Hybrid pg_trgm lexical + pgvector dense cosine RRF (k=60).
+"""
 
 from __future__ import annotations
 
@@ -47,18 +50,23 @@ class ResolutionCandidate:
 
 
 class EmbeddingService:
-    """Singleton CPU embedding service backed by BAAI/bge-small-en-v1.5 (384-dim)."""
+    """Lazy CPU embedding service backed by BAAI/bge-small-en-v1.5 (local_ml only)."""
 
     def __init__(self) -> None:
         self._model: Any = None
         self._loaded: bool = False
-        self._model_name: str = "hash-fallback"
+        self._model_name: str = "disabled-serverless"
 
     def load(self) -> None:
         if self._loaded:
             return
         self._loaded = True
         settings = get_settings()
+        if settings.effective_nlp_mode != "local_ml":
+            self._model = None
+            self._model_name = "disabled-serverless"
+            return
+
         try:
             from sentence_transformers import SentenceTransformer  # type: ignore
 
@@ -71,6 +79,7 @@ class EmbeddingService:
                 "SentenceTransformer unavailable (%s); using deterministic hash embeddings",
                 exc,
             )
+            self._model_name = "hash-fallback"
 
     def embed(self, text_input: str) -> list[float]:
         """Return a normalized 384-dim float vector."""
@@ -128,13 +137,12 @@ async def resolve_supplier(
     raw_text: str,
 ) -> tuple[Supplier | None, float, list[dict[str, Any]]]:
     """
-    Hybrid entity resolution:
-    0. Exact PO number or SKU lookup if present in entities (high-precision anchor).
-    1. Lexical search via pg_trgm similarity() across suppliers.name and suppliers.aliases.
-    2. Dense vector search via pgvector cosine distance (<=>) against suppliers.name_embedding.
-    3. Reciprocal Rank Fusion (RRF, k=60) + calibrated confidence in [0.0, 1.0].
+    Entity resolution supporting both serverless (pg_trgm similarity + word_similarity)
+    and local_ml (pg_trgm + pgvector RRF).
     """
-    # Check for direct PO number match first
+    settings = get_settings()
+    is_serverless = settings.effective_nlp_mode != "local_ml"
+
     po_mentions = [
         e["text"].upper().replace(" ", "-")
         for e in entities
@@ -180,46 +188,45 @@ async def resolve_supplier(
             )
             return sup, 0.98, [cand.to_dict()]
 
-    # Build query string for hybrid lexical + vector search
+    # Build query string
     if supplier_mentions:
         query_text = " ".join(supplier_mentions[:2])
         is_port_only = False
-    elif port_mentions:
-        query_text = port_mentions[0]
-        is_port_only = True
-    else:
-        # Try SKU -> PO -> Supplier anchor before falling back to raw text
-        if sku_mentions:
-            sku_stmt = (
-                select(Supplier)
-                .join(PurchaseOrder, PurchaseOrder.supplier_id == Supplier.id)
-                .join(SKU, PurchaseOrder.sku_id == SKU.id)
-                .where(SKU.sku_code.in_(sku_mentions))
-                .limit(1)
+    elif sku_mentions:
+        sku_stmt = (
+            select(Supplier)
+            .join(PurchaseOrder, PurchaseOrder.supplier_id == Supplier.id)
+            .join(SKU, PurchaseOrder.sku_id == SKU.id)
+            .where(SKU.sku_code.in_(sku_mentions))
+            .limit(1)
+        )
+        sku_sup = (await session.execute(sku_stmt)).scalar_one_or_none()
+        if sku_sup is not None:
+            cand = ResolutionCandidate(
+                supplier_id=sku_sup.id,
+                erp_code=sku_sup.erp_code,
+                name=sku_sup.name,
+                country=sku_sup.country,
+                primary_port=sku_sup.primary_port,
+                lexical_score=0.95,
+                vector_score=0.90,
+                rrf_score=2.0 / (RRF_K + 1),
+                confidence=0.92,
             )
-            sku_sup = (await session.execute(sku_stmt)).scalar_one_or_none()
-            if sku_sup is not None:
-                cand = ResolutionCandidate(
-                    supplier_id=sku_sup.id,
-                    erp_code=sku_sup.erp_code,
-                    name=sku_sup.name,
-                    country=sku_sup.country,
-                    primary_port=sku_sup.primary_port,
-                    lexical_score=0.95,
-                    vector_score=0.90,
-                    rrf_score=2.0 / (RRF_K + 1),
-                    confidence=0.92,
-                )
-                return sku_sup, 0.92, [cand.to_dict()]
-
-        # Use concise slice of raw_text for fuzzy search
-        query_text = raw_text[:160].strip()
+            return sku_sup, 0.92, [cand.to_dict()]
+        query_text = raw_text[:180].strip()
+        is_port_only = False
+    elif port_mentions:
+        query_text = raw_text[:200].strip()
+        is_port_only = False
+    else:
+        query_text = raw_text[:200].strip()
         is_port_only = False
 
     if not query_text:
         return None, 0.0, []
 
-    # Step 1: Lexical search via pg_trgm similarity() across name, aliases, and erp_code
+    # Step 1: Lexical search via pg_trgm similarity() + word_similarity() across name, aliases, erp_code
     lexical_sql = text(
         """
         SELECT
@@ -230,11 +237,18 @@ async def resolve_supplier(
             s.primary_port,
             GREATEST(
                 similarity(lower(s.name), lower(:q)),
+                word_similarity(lower(s.name), lower(:q)) * 0.92,
                 similarity(lower(s.erp_code), lower(:q)),
                 COALESCE(
                     (
-                        SELECT MAX(similarity(lower(alias_val), lower(:q)))
+                        SELECT MAX(
+                            GREATEST(
+                                similarity(lower(alias_val), lower(:q)),
+                                word_similarity(lower(alias_val), lower(:q)) * 0.95
+                            )
+                        )
                         FROM jsonb_array_elements_text(s.aliases) AS alias_val
+                        WHERE length(alias_val) >= 4
                     ),
                     0.0
                 ),
@@ -251,7 +265,41 @@ async def resolve_supplier(
         )
     ).mappings().all()
 
-    # Step 2: Dense vector search via pgvector cosine distance (<=>)
+    # Serverless fast path: pg_trgm lexical + word_similarity only (zero PyTorch)
+    if is_serverless:
+        if not lex_rows:
+            return None, 0.0, []
+        candidates: list[ResolutionCandidate] = []
+        for rank, row in enumerate(lex_rows, start=1):
+            lex = float(row["lex_score"] or 0.0)
+            rrf = 1.0 / (RRF_K + rank)
+            if is_port_only:
+                conf = min(0.70, lex * 0.85)
+            else:
+                conf = min(0.98, lex)
+            candidates.append(
+                ResolutionCandidate(
+                    supplier_id=row["id"],
+                    erp_code=row["erp_code"],
+                    name=row["name"],
+                    country=row["country"],
+                    primary_port=row["primary_port"],
+                    lexical_score=lex,
+                    vector_score=0.0,
+                    rrf_score=rrf,
+                    confidence=round(conf, 4),
+                )
+            )
+
+        best = candidates[0]
+        best_supplier = (
+            await session.get(Supplier, best.supplier_id)
+            if best.confidence >= 0.40
+            else None
+        )
+        return best_supplier, best.confidence, [c.to_dict() for c in candidates]
+
+    # Local ML path: Step 2 Dense vector search via pgvector cosine distance (<=>)
     query_vec = get_embedder().embed(query_text)
     vec_literal = _format_pgvector(query_vec)
     vector_sql = text(
@@ -287,12 +335,9 @@ async def resolve_supplier(
                 "lexical_score": 0.0,
                 "vector_score": 0.0,
                 "rrf_score": 0.0,
-                "lex_rank": None,
-                "vec_rank": None,
             },
         )
         entry["lexical_score"] = float(row["lex_score"] or 0.0)
-        entry["lex_rank"] = rank
         if entry["lexical_score"] > 0.05:
             entry["rrf_score"] += 1.0 / (RRF_K + rank)
 
@@ -309,34 +354,25 @@ async def resolve_supplier(
                 "lexical_score": 0.0,
                 "vector_score": 0.0,
                 "rrf_score": 0.0,
-                "lex_rank": None,
-                "vec_rank": None,
             },
         )
         entry["vector_score"] = float(row["vec_score"] or 0.0)
-        entry["vec_rank"] = rank
         entry["rrf_score"] += 1.0 / (RRF_K + rank)
 
     if not fused:
         return None, 0.0, []
 
-    # Calibrate confidence in [0.0, 1.0]
-    candidates: list[ResolutionCandidate] = []
+    candidates = []
     for entry in fused.values():
         lex = entry["lexical_score"]
         vec = entry["vector_score"]
-        # Normalized RRF agreement bonus (max 1.0 when rank 1 in both)
         rrf_norm = min(1.0, entry["rrf_score"] / (2.0 / (RRF_K + 1)))
 
         if is_port_only:
-            # Port-only mentions have lower ceiling unless strong match
-            conf = 0.45 * lex + 0.35 * vec + 0.10 * rrf_norm
-            conf = min(conf, 0.72)
+            conf = min(0.72, 0.45 * lex + 0.35 * vec + 0.10 * rrf_norm)
         else:
-            # Strong lexical or dense semantic match + RRF rank agreement
             best_signal = max(lex, vec)
             blended = 0.50 * best_signal + 0.30 * (0.5 * lex + 0.5 * vec) + 0.20 * rrf_norm
-            # Penalize when both lexical and vector signals are weak
             if lex < 0.20 and vec < 0.62:
                 blended *= 0.55
             conf = max(0.0, min(0.99, blended))
@@ -359,9 +395,9 @@ async def resolve_supplier(
     top_candidates = candidates[:5]
     best = top_candidates[0]
 
-    # Fetch full Supplier ORM object for the top candidate if confidence >= 0.35
-    best_supplier: Supplier | None = None
-    if best.confidence >= 0.35:
-        best_supplier = await session.get(Supplier, best.supplier_id)
-
+    best_supplier = (
+        await session.get(Supplier, best.supplier_id)
+        if best.confidence >= 0.35
+        else None
+    )
     return best_supplier, best.confidence, [c.to_dict() for c in top_candidates]

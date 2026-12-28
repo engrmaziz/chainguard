@@ -1,7 +1,12 @@
-"""PostgreSQL Row-Level Security (RLS) setup and FastAPI tenant-scoped dependency."""
+"""PostgreSQL Row-Level Security (RLS) setup and FastAPI tenant-scoped dependency.
+
+Compatible with both local PostgreSQL (strict non-superuser role `chainguard_app`)
+and Neon Free (where `neondb_owner` may not have CREATEROLE privileges).
+"""
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import AsyncGenerator
 
@@ -11,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.config import get_settings
 from app.db.session import get_session_factory
+
+logger = logging.getLogger(__name__)
 
 TENANT_SCOPED_TABLES: tuple[str, ...] = (
     "suppliers",
@@ -23,10 +30,14 @@ TENANT_SCOPED_TABLES: tuple[str, ...] = (
 
 RLS_ROLE_NAME = "chainguard_app"
 
+_rls_role_available: bool | None = None
+
 
 async def init_rls(engine: AsyncEngine) -> None:
-    """Create non-superuser RLS role, grant table privileges, and enforce RLS policies."""
+    """Create non-superuser RLS role when permitted, and enforce RLS policies on all tenant tables."""
+    global _rls_role_available
     async with engine.begin() as conn:
+        # Attempt to create non-superuser role for strict RLS enforcement (gracefully skipped on Neon Free)
         await conn.execute(
             text(
                 f"""
@@ -35,27 +46,47 @@ async def init_rls(engine: AsyncEngine) -> None:
                     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{RLS_ROLE_NAME}') THEN
                         CREATE ROLE {RLS_ROLE_NAME} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
                     END IF;
+                EXCEPTION WHEN insufficient_privilege THEN
+                    RAISE NOTICE 'Skipping role creation for {RLS_ROLE_NAME} due to insufficient privilege';
                 END
                 $$;
                 """
             )
         )
-        await conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {RLS_ROLE_NAME}"))
-        await conn.execute(
-            text(
-                f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {RLS_ROLE_NAME}"
-            )
+
+        role_exists = bool(
+            (
+                await conn.execute(
+                    text("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = :r)"),
+                    {"r": RLS_ROLE_NAME},
+                )
+            ).scalar()
         )
-        await conn.execute(
-            text(
-                f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {RLS_ROLE_NAME}"
-            )
-        )
-        await conn.execute(
-            text(
-                f"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {RLS_ROLE_NAME}"
-            )
-        )
+
+        if role_exists:
+            try:
+                await conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {RLS_ROLE_NAME}"))
+                await conn.execute(
+                    text(
+                        f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {RLS_ROLE_NAME}"
+                    )
+                )
+                await conn.execute(
+                    text(
+                        f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {RLS_ROLE_NAME}"
+                    )
+                )
+                await conn.execute(
+                    text(
+                        f"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {RLS_ROLE_NAME}"
+                    )
+                )
+                _rls_role_available = True
+            except Exception as exc:
+                logger.info("Skipping GRANT to %s (%s)", RLS_ROLE_NAME, exc)
+                _rls_role_available = False
+        else:
+            _rls_role_available = False
 
         for table in TENANT_SCOPED_TABLES:
             await conn.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
@@ -74,17 +105,39 @@ async def init_rls(engine: AsyncEngine) -> None:
             )
 
 
+async def _check_rls_role_available(session: AsyncSession) -> bool:
+    """Check once whether chainguard_app role exists and can be assumed."""
+    global _rls_role_available
+    if _rls_role_available is not None:
+        return _rls_role_available
+    res = await session.execute(
+        text(
+            """
+            SELECT EXISTS(
+                SELECT 1 FROM pg_roles WHERE rolname = :r
+            )
+            """
+        ),
+        {"r": RLS_ROLE_NAME},
+    )
+    _rls_role_available = bool(res.scalar())
+    return _rls_role_available
+
+
 async def set_tenant_context(session: AsyncSession, tenant_id: uuid.UUID | str) -> None:
-    """Enforce RLS role and set transaction-local app.current_tenant_id."""
+    """Set transaction-local app.current_tenant_id and assume chainguard_app role when present."""
     parsed = str(uuid.UUID(str(tenant_id)))
-    await session.execute(text(f"SET LOCAL ROLE {RLS_ROLE_NAME}"))
+    if await _check_rls_role_available(session):
+        await session.execute(text(f"SET LOCAL ROLE {RLS_ROLE_NAME}"))
     await session.execute(
         text("SELECT set_config('app.current_tenant_id', :tenant_id, true)"),
         {"tenant_id": parsed},
     )
 
 
-def resolve_tenant_id(x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID")) -> uuid.UUID:
+def resolve_tenant_id(
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+) -> uuid.UUID:
     """Extract X-Tenant-ID header or fall back to the seeded Demo Tenant UUID."""
     settings = get_settings()
     raw = (x_tenant_id or "").strip() or settings.default_tenant_id

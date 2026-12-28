@@ -66,9 +66,24 @@ async def process_disruption_event(
     """
     t0 = time.perf_counter()
 
-    # 1. Language detection & GLiNER2.5 + regex entity extraction
+    # 1. Language detection & entity extraction (passes tenant gazetteer in serverless mode)
     language = detect_language(raw_text)
-    entities = get_extractor().extract(raw_text)
+    gazetteer: list[str] | None = None
+    if get_settings().effective_nlp_mode != "local_ml":
+        from sqlalchemy import select
+        from app.db.models import Supplier
+
+        sup_rows = (
+            await session.execute(select(Supplier.name, Supplier.aliases, Supplier.erp_code))
+        ).all()
+        gazetteer = []
+        for s_name, s_aliases, s_erp in sup_rows:
+            gazetteer.append(s_name)
+            gazetteer.append(s_erp)
+            if isinstance(s_aliases, list):
+                gazetteer.extend(str(a) for a in s_aliases if a)
+
+    entities = get_extractor().extract(raw_text, supplier_gazetteer=gazetteer)
 
     # 2. Hybrid entity resolution (pg_trgm + pgvector RRF)
     supplier, confidence, top_candidates = await resolve_supplier(

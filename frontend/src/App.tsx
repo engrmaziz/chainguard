@@ -66,24 +66,31 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Load tenants on mount
+  // Load tenants on mount (auto-bootstrap fresh Neon DB if 0 tenants exist)
   useEffect(() => {
     apiClient
       .getTenants()
-      .then((list) => {
-        setTenants(list);
-        if (list.length > 0 && !list.some((t) => t.id === activeTenantId)) {
-          setActiveTenantId(list[0].id);
+      .then(async (list) => {
+        let resolvedList = list;
+        if (resolvedList.length === 0) {
+          await apiClient.bootstrapIfEmpty().catch(() => {});
+          resolvedList = await apiClient.getTenants();
+          loadTenantData(activeTenantId);
+        }
+        setTenants(resolvedList);
+        if (
+          resolvedList.length > 0 &&
+          !resolvedList.some((t) => t.id === activeTenantId)
+        ) {
+          setActiveTenantId(resolvedList[0].id);
         }
       })
       .catch((err) => console.error("Failed loading tenants:", err));
   }, []);
 
-  // Load tenant data & subscribe to live SSE stream whenever activeTenantId changes
+  // Load tenant data & subscribe to live SSE with automatic 10s polling fallback
   useEffect(() => {
     loadTenantData(activeTenantId);
-
-    const es = apiClient.createEventStream(activeTenantId);
 
     const upsertEvent = (ev: DisruptionEvent) => {
       setIncidents((prev) => {
@@ -96,31 +103,25 @@ export const App: React.FC = () => {
       });
     };
 
-    es.addEventListener("incident_created", (e: MessageEvent) => {
-      try {
-        const ev = JSON.parse(e.data) as DisruptionEvent;
+    const unsubscribe = apiClient.subscribeLiveUpdates(activeTenantId, {
+      onCreated: (ev) => {
         upsertEvent(ev);
         setSelectedId(ev.id);
         apiClient.getMetrics(activeTenantId).then(setMetrics).catch(() => {});
         apiClient.getAuditLogs(activeTenantId).then(setAuditLogs).catch(() => {});
-      } catch {
-        // ignore malformed frames
-      }
-    });
-
-    es.addEventListener("incident_updated", (e: MessageEvent) => {
-      try {
-        const ev = JSON.parse(e.data) as DisruptionEvent;
+      },
+      onUpdated: (ev) => {
         upsertEvent(ev);
         apiClient.getMetrics(activeTenantId).then(setMetrics).catch(() => {});
         apiClient.getAuditLogs(activeTenantId).then(setAuditLogs).catch(() => {});
-      } catch {
-        // ignore
-      }
+      },
+      onPollRefresh: () => {
+        loadTenantData(activeTenantId);
+      },
     });
 
     return () => {
-      es.close();
+      unsubscribe();
     };
   }, [activeTenantId, loadTenantData]);
 

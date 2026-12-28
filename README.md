@@ -93,7 +93,35 @@ _NER Model: `urchade/gliner_multi-v2.1` (CPU) | Embeddings: `BAAI/bge-small-en-v
 
 ---
 
-## 5. One-Command Local & Oracle Always Free Deployment Guide
+## 5. Zero-Dollar Vercel Hobby + Neon Free Deployment Guide
+
+Deploy ChainGuard live for **\$0 with zero credit card** using **Vercel Hobby** (React/Vite CDN + single FastAPI Python Serverless Function at `/api/index.py`, under 120 MB uncompressed with zero PyTorch) and **Neon Free** (PostgreSQL 16 + `pgvector` + `pg_trgm`).
+
+### Step 1: Provision Neon Free PostgreSQL
+1. Create a free project at [neon.tech](https://neon.tech) and copy the **Pooled** connection string (`...-pooler...neon.tech/neondb?sslmode=require&channel_binding=require`).
+2. ChainGuard's `normalize_database_url()` automatically converts `postgresql://` -> `postgresql+asyncpg://`, strips `sslmode`/`channel_binding`, enables TLS (`ssl=True`), sets `statement_cache_size=0`, and uses `NullPool` on Vercel.
+
+### Step 2: Deploy to Vercel Hobby
+1. Import the GitHub repository into [vercel.com](https://vercel.com) (Vercel automatically reads `vercel.json`, root `requirements.txt`, `api/index.py`, and builds `frontend/`).
+2. Add these Environment Variables in **Project Settings -> Environment Variables**:
+   ```env
+   DATABASE_URL=postgresql://neondb_owner:...@ep-...-pooler...neon.tech/neondb?sslmode=require&channel_binding=require
+   NLP_MODE=serverless
+   GEMINI_API_KEY=            # Optional: free Google AI Studio key (falls back deterministically if empty)
+   ```
+3. Click **Deploy**.
+
+### Step 3: Bootstrap Neon Database (One Command or Automatic)
+- **Automatic:** On the first visit to your Vercel URL, the dashboard automatically triggers `POST /api/admin/bootstrap` if 0 tenants exist, creating the schema, RLS policies, 2 tenants, 25 suppliers, 80 SKUs, 120 POs, and 15 demo incidents (zero PyTorch required).
+- **Or CLI:** Run once locally against your Neon URL:
+  ```bash
+  DATABASE_URL="postgresql://..." python backend/scripts/init_neon.py
+  ```
+- **Custom Domain:** Add your domain under **Vercel -> Project Settings -> Domains** and create the prompted CNAME/A record. All frontend requests use relative `/api/*` paths, so preview URLs and custom domains work with zero CORS configuration.
+
+---
+
+## 6. One-Command Local & Oracle Always Free Deployment Guide
 
 ### Prerequisites
 - Docker & Docker Compose v2

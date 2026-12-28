@@ -225,7 +225,7 @@ def upgrade() -> None:
         "ix_audit_logs_tenant_created", "audit_logs", ["tenant_id", "created_at"]
     )
 
-    # Enable RLS and create non-superuser role
+    # Enable RLS and create non-superuser role when privileges allow (safe on Neon Free)
     op.execute(
         """
         DO $$
@@ -233,16 +233,14 @@ def upgrade() -> None:
             IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'chainguard_app') THEN
                 CREATE ROLE chainguard_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
             END IF;
+            GRANT USAGE ON SCHEMA public TO chainguard_app;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO chainguard_app;
+            GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO chainguard_app;
+        EXCEPTION WHEN insufficient_privilege THEN
+            RAISE NOTICE 'Skipping chainguard_app role setup due to insufficient_privilege';
         END
         $$;
         """
-    )
-    op.execute("GRANT USAGE ON SCHEMA public TO chainguard_app")
-    op.execute(
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO chainguard_app"
-    )
-    op.execute(
-        "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO chainguard_app"
     )
 
     for tbl in (

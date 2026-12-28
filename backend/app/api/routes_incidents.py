@@ -9,10 +9,10 @@ from collections import defaultdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sse_starlette.sse import EventSourceResponse
 
 from app.db.models import (
     AuditAction,
@@ -150,33 +150,49 @@ async def list_suppliers(
     ]
 
 
+@router.post("/admin/bootstrap")
+async def bootstrap_neon_db() -> dict[str, Any]:
+    """Idempotent bootstrap endpoint (only seeds if the database has 0 tenants)."""
+    from scripts.init_neon import bootstrap_database
+
+    return await bootstrap_database(only_if_empty=True)
+
+
 @router.get("/incidents/stream")
 async def stream_incidents(
     tenant_id: str | None = Query(default=None),
-) -> EventSourceResponse:
+) -> StreamingResponse:
     """Server-Sent Events endpoint for live disruption queue updates."""
     resolved = str(resolve_tenant_id(tenant_id))
     queue = broadcaster.subscribe(resolved)
 
     async def event_generator():
         try:
-            yield {
-                "event": "connected",
-                "data": json.dumps({"tenant_id": resolved, "status": "subscribed"}),
-            }
+            yield (
+                "event: connected\n"
+                f"data: {json.dumps({'tenant_id': resolved, 'status': 'subscribed'})}\n\n"
+            )
             while True:
                 try:
                     msg = await asyncio.wait_for(queue.get(), timeout=20.0)
-                    yield {
-                        "event": msg["event"],
-                        "data": json.dumps(msg["data"]),
-                    }
+                    yield (
+                        f"event: {msg['event']}\n"
+                        f"data: {json.dumps(msg['data'])}\n\n"
+                    )
                 except asyncio.TimeoutError:
-                    yield {"event": "heartbeat", "data": "{}"}
+                    yield "event: heartbeat\ndata: {}\n\n"
         finally:
             broadcaster.unsubscribe(resolved, queue)
 
-    return EventSourceResponse(event_generator())
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/incidents")
