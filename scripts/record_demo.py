@@ -419,27 +419,31 @@ async def scene_6_multi_tenant(page: Page, target_dur: float) -> None:
 
 async def scene_7_economics_and_audit(page: Page, target_dur: float) -> None:
     t0 = time.monotonic()
-    # Select the tenant with clean <2000ms live P50 telemetry (e.g., Nordic MedTech Systems)
+    # Click Economics tab (~12.5s total on Economics, then ~10s on Audit Log)
     econ_btn = page.locator("header nav").get_by_role("button", name="Economics")
-    await smooth_click_locator(page, econ_btn, duration=0.7, post_wait=1.4)
+    await smooth_click_locator(page, econ_btn, duration=0.65, post_wait=1.1)
 
-    for x in (280, 560, 860, 1140):
-        await smooth_move(page, x, 240, 0.55)
-        await asyncio.sleep(0.45)
+    for x in (300, 620, 960):
+        await smooth_move(page, x, 240, 0.45)
+        await asyncio.sleep(0.3)
 
-    await smooth_scroll_container(page, "main > div", 260, duration=1.4)
-    await smooth_move(page, 720, 380, 0.7)
-    await asyncio.sleep(2.4)
+    await smooth_scroll_container(page, "main > div", 280, duration=1.1)
+    await smooth_move(page, 720, 380, 0.55)
+    await asyncio.sleep(1.5)
 
-    await smooth_scroll_container(page, "main > div", 620, duration=1.5)
-    await smooth_move(page, 720, 540, 0.8)
-    await asyncio.sleep(3.2)
+    await smooth_scroll_container(page, "main > div", 620, duration=1.1)
+    await smooth_move(page, 720, 520, 0.6)
+    await asyncio.sleep(2.0)
 
+    # Click Audit Log ~4.5s earlier right as narration mentions immutable compliance ledger
     audit_btn = page.locator("header nav").get_by_role("button", name="Audit Log")
-    await smooth_click_locator(page, audit_btn, duration=0.8, post_wait=1.8)
+    await smooth_click_locator(page, audit_btn, duration=0.7, post_wait=1.5)
 
-    await smooth_scroll_container(page, "main > div", 220, duration=1.3)
-    await smooth_move(page, 720, 420, 0.8)
+    # Smoothly scroll Audit Log and showcase SYSTEM & OPERATOR entries for 6+ seconds
+    await smooth_scroll_container(page, "main > div", 180, duration=1.3)
+    await smooth_move(page, 520, 380, 0.8)
+    await asyncio.sleep(1.6)
+    await smooth_move(page, 760, 480, 0.8)
 
     rem = target_dur - (time.monotonic() - t0)
     if rem > 0:
@@ -778,9 +782,66 @@ async def record_scene(
     return scene_mp4, actual_dur, cues
 
 
+def _fmt_ass_time(seconds: float) -> str:
+    cs_total = max(0, int(round(seconds * 100)))
+    hrs = cs_total // 360000
+    mins = (cs_total % 360000) // 6000
+    secs = (cs_total % 6000) // 100
+    cs = cs_total % 100
+    return f"{hrs}:{mins:02d}:{secs:02d}.{cs:02d}"
+
+
+def write_ass_subtitles(cues: list[tuple[float, float, str]], ass_path: Path) -> None:
+    """Write pixel-exact 1920x1080 ASS subtitles sitting cleanly above the bottom Action Bar."""
+    header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DejaVu Sans,30,&H00FFFFFF,&H00FFFFFF,&H9906090F,&H9906090F,0,0,0,0,100,100,0,0,3,8,0,2,80,80,78,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    events = []
+    for st, en, txt in cues:
+        clean = txt.replace("\n", "\\N")
+        events.append(f"Dialogue: 0,{_fmt_ass_time(st)},{_fmt_ass_time(en)},Default,,0,0,0,,{clean}")
+    ass_path.write_text(header + "\n".join(events) + "\n", encoding="utf-8")
+
+
+def _parse_srt_file(srt_path: Path) -> list[tuple[float, float, str]]:
+    """Parse an existing scene .srt file back into (start_s, end_s, text) cues."""
+    cues: list[tuple[float, float, str]] = []
+    content = srt_path.read_text(encoding="utf-8").strip()
+    if not content:
+        return cues
+
+    def _to_sec(ts: str) -> float:
+        h, m, rest = ts.split(":")
+        s, ms = rest.split(",")
+        return int(h) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000.0
+
+    for block in re.split(r"\n\s*\n", content):
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if len(lines) >= 3 and "-->" in lines[1]:
+            st_str, en_str = [x.strip() for x in lines[1].split("-->")]
+            cues.append((_to_sec(st_str), _to_sec(en_str), " ".join(lines[2:])))
+    return cues
+
+
 async def main() -> None:
     DEMO_DIR.mkdir(parents=True, exist_ok=True)
     TMP_DIR.mkdir(parents=True, exist_ok=True)
+
+    reuse_cached = os.getenv("REUSE_CACHED_SCENES", "0") == "1"
+    only_rerecord = {
+        int(x) for x in os.getenv("RERECORD_SCENES", "").split(",") if x.strip().isdigit()
+    }
 
     print(f"Recording ChainGuard Loom-style demo v2 from: {BASE_URL}")
     scene_files: list[Path] = []
@@ -795,16 +856,30 @@ async def main() -> None:
         )
         try:
             for scene in SCENES:
-                initial_tenant: str | None = None
-                if scene.index == 4:
-                    ensure_apex_auto_and_false_alarm()
-                elif scene.index == 7:
-                    initial_tenant = pick_best_economics_tenant()
-                    print(f"  [scene 7] Selected tenant for Economics/Audit: {initial_tenant}")
+                cached_mp4 = TMP_DIR / f"{scene.slug}.mp4"
+                cached_srt = TMP_DIR / f"{scene.slug}.srt"
+                if (
+                    reuse_cached
+                    and scene.index not in only_rerecord
+                    and cached_mp4.exists()
+                    and cached_srt.exists()
+                ):
+                    dur = probe_duration(cached_mp4)
+                    cues = _parse_srt_file(cached_srt)
+                    print(f"\n[Scene {scene.index}/7] Reusing cached {cached_mp4.name} ({dur:.2f}s, {len(cues)} cues)")
+                    mp4_path = cached_mp4
+                else:
+                    initial_tenant: str | None = None
+                    if scene.index == 4:
+                        ensure_apex_auto_and_false_alarm()
+                    elif scene.index == 7:
+                        initial_tenant = pick_best_economics_tenant()
+                        print(f"  [scene 7] Selected tenant for Economics/Audit: {initial_tenant}")
 
-                mp4_path, dur, cues = await record_scene(
-                    browser, scene, initial_tenant_label=initial_tenant
-                )
+                    mp4_path, dur, cues = await record_scene(
+                        browser, scene, initial_tenant_label=initial_tenant
+                    )
+
                 scene_files.append(mp4_path)
                 scene_timestamps[scene.slug] = (cumulative_offset, cumulative_offset + dur)
                 for st, en, txt in cues:
@@ -815,18 +890,20 @@ async def main() -> None:
         finally:
             await browser.close()
 
-    # Save scene timestamp map for frame verification
     (TMP_DIR / "scene_timestamps.json").write_text(
         json.dumps(scene_timestamps, indent=2), encoding="utf-8"
     )
 
-    # Write combined punctuated SRT
+    # Write combined punctuated SRT + pixel-exact 1920x1080 ASS
     combined_srt = TMP_DIR / "combined.srt"
     srt_blocks = [
         f"{i}\n{_fmt_srt_time(st)} --> {_fmt_srt_time(en)}\n{txt}\n"
         for i, (st, en, txt) in enumerate(combined_cues, start=1)
     ]
     combined_srt.write_text("\n".join(srt_blocks), encoding="utf-8")
+
+    combined_ass = TMP_DIR / "combined.ass"
+    write_ass_subtitles(combined_cues, combined_ass)
 
     # Concatenate all 7 scenes
     concat_list = TMP_DIR / "concat.txt"
@@ -863,15 +940,10 @@ async def main() -> None:
         ]
     )
 
-    # Burn in punctuated subtitles with dark pill backdrop well above bottom Action Bar (MarginV=82)
+    # Burn in pixel-exact 1920x1080 ASS subtitles above the bottom Action Bar
     out_captioned = DEMO_DIR / "chainguard_full_demo_captioned.mp4"
-    print(f"Burning punctuated subtitles -> {out_captioned}")
-    srt_escaped = str(combined_srt.resolve()).replace(":", "\\:")
-    sub_style = (
-        "FontName=Inter,FontSize=15,"
-        "PrimaryColour=&H00FFFFFF,BackColour=&HA0000000,"
-        "BorderStyle=4,Outline=0,Shadow=0,MarginV=82,Alignment=2"
-    )
+    print(f"Burning 1080p ASS subtitles -> {out_captioned}")
+    ass_escaped = str(combined_ass.resolve()).replace(":", "\\:")
     run_ffmpeg(
         [
             "ffmpeg",
@@ -879,7 +951,7 @@ async def main() -> None:
             "-i",
             str(out_clean),
             "-vf",
-            f"subtitles='{srt_escaped}':force_style='{sub_style}'",
+            f"ass='{ass_escaped}'",
             "-c:v",
             "libx264",
             "-preset",
