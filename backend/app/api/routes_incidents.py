@@ -388,6 +388,7 @@ async def approve_incident(
 
 
 @router.post("/incidents/{event_id}/edit-mapping")
+@router.patch("/incidents/{event_id}/mapping")
 async def edit_incident_mapping(
     event_id: uuid.UUID,
     payload: EditMappingRequest,

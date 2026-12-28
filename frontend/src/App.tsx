@@ -237,12 +237,12 @@ export const App: React.FC = () => {
       {/* Subtle maziz.me Atmospheric Grain Overlay */}
       <div className="pointer-events-none fixed inset-0 z-0 site-grain" />
 
-      {/* Top Floating Pill Glass Navigation Bar (fixed 64px height on desktop) */}
-      <div className="relative z-30 shrink-0 min-h-[64px] lg:h-16 flex items-center px-3 py-2">
-        <header className="glass-panel w-full mx-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl lg:rounded-full px-4 py-2 shadow-glass">
+      {/* Top Floating Pill Glass Navigation Bar (64px on desktop, wraps cleanly on mobile) */}
+      <div className="relative z-30 shrink-0 lg:h-16 flex items-center px-2.5 sm:px-3 py-2">
+        <header className="glass-panel w-full mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-2xl lg:rounded-full px-3 sm:px-4 py-2 shadow-glass">
           {/* Brand + Tenant Switcher */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3 min-w-0 w-full sm:w-auto">
+            <div className="flex items-center gap-2 shrink-0">
               <div className="w-8 h-8 rounded-full bg-[#2ee6d6]/12 border border-[#2ee6d6]/40 flex items-center justify-center shadow-accent-glow">
                 <Shield className="w-4 h-4 text-accent" />
               </div>
@@ -259,13 +259,13 @@ export const App: React.FC = () => {
             <div className="hidden sm:block h-5 w-px bg-border-default" />
 
             {/* Tenant Switcher */}
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
               <Building2 className="w-3.5 h-3.5 text-secondary shrink-0 hidden sm:block" />
               <select
                 aria-label="Active Tenant"
                 value={activeTenantId}
                 onChange={(e) => setActiveTenantId(e.target.value)}
-                className="max-w-[265px] rounded-full border border-border-default bg-[#0c121c] px-3.5 py-1.5 text-xs font-medium text-primary hover:border-border-elevated focus:outline-none focus:border-accent transition-colors"
+                className="w-full sm:w-auto max-w-full sm:max-w-[265px] truncate rounded-full border border-border-default bg-[#0c121c] px-3 py-1.5 text-xs font-medium text-primary hover:border-border-elevated focus:outline-none focus:border-accent transition-colors"
               >
                 {tenants.length > 0 ? (
                   tenants.map((t) => (
@@ -288,41 +288,41 @@ export const App: React.FC = () => {
           </div>
 
           {/* Center Nav Links (maziz.me monospace uppercase tracking-[0.16em]) */}
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 overflow-x-auto max-w-full">
             <button
               type="button"
               onClick={() => setActiveTab("triage")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-all ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] sm:tracking-[0.16em] transition-all ${
                 activeTab === "triage"
                   ? "bg-accent/12 text-accent border border-accent/35"
                   : "text-secondary hover:text-primary border border-transparent"
               }`}
             >
-              <LayoutList className="w-3.5 h-3.5" />
+              <LayoutList className="w-3.5 h-3.5 shrink-0" />
               <span>Triage</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("metrics")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-all ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] sm:tracking-[0.16em] transition-all ${
                 activeTab === "metrics"
                   ? "bg-accent/12 text-accent border border-accent/35"
                   : "text-secondary hover:text-primary border border-transparent"
               }`}
             >
-              <Activity className="w-3.5 h-3.5" />
+              <Activity className="w-3.5 h-3.5 shrink-0" />
               <span>Economics</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("audit")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-all ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] sm:tracking-[0.16em] transition-all ${
                 activeTab === "audit"
                   ? "bg-accent/12 text-accent border border-accent/35"
                   : "text-secondary hover:text-primary border border-transparent"
               }`}
             >
-              <ScrollText className="w-3.5 h-3.5" />
+              <ScrollText className="w-3.5 h-3.5 shrink-0" />
               <span>Audit Log</span>
             </button>
           </nav>
@@ -332,7 +332,7 @@ export const App: React.FC = () => {
             type="button"
             disabled={simulating}
             onClick={handleSimulateChaos}
-            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-gold-hover disabled:opacity-50 px-4 py-2 text-xs font-semibold text-base shadow-gold-glow transition-all whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-gold hover:bg-gold-hover disabled:opacity-50 px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold text-base shadow-gold-glow transition-all whitespace-nowrap w-full sm:w-auto"
           >
             {simulating ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -351,8 +351,8 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content Workspace locked to viewport height below 64px navbar */}
-      <main className="relative z-10 h-[calc(100vh-64px)] flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-t border-border-default/70">
+      {/* Main Content Workspace locked to viewport height below navbar */}
+      <main className="relative z-10 flex-1 min-h-0 lg:h-[calc(100vh-64px)] flex flex-col lg:flex-row overflow-hidden border-t border-border-default/70">
         {activeTab === "triage" && (
           <>
             <QueueSidebar

@@ -25,6 +25,9 @@ async def _cleanup_engine():
 
 
 async def test_blast_radius_calculates_stockout_and_ranks_backups():
+    from sqlalchemy import update
+    from app.db.models import POStatus, PurchaseOrder
+
     factory = get_session_factory()
     async with factory() as session:
         async with session.begin():
@@ -34,6 +37,16 @@ async def test_blast_radius_calculates_stockout_and_ranks_backups():
                     select(Supplier).where(Supplier.erp_code == "SZ-MTECH-09")
                 )
             ).scalar_one()
+
+            # Ensure active POs exist even if a prior manual QA run approved SZ-MTECH-09
+            await session.execute(
+                update(PurchaseOrder)
+                .where(
+                    PurchaseOrder.tenant_id == APEX_ID,
+                    PurchaseOrder.supplier_id == sup.id,
+                )
+                .values(status=POStatus.IN_TRANSIT)
+            )
 
             br = await calculate_blast_radius(
                 session=session,
