@@ -1,0 +1,684 @@
+[
+  {
+    "id": "G01",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Hi Ops team, just got word from Shenzhen MicroTech that their SMT line had a voltage surge. Expecting a 6 days delay on our next microcontroller batch. No PO listed in their note.",
+    "expected_supplier_erp_code": "SZ-MTECH-09",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Shenzhen MicroTech", "label": "supplier_name"},
+      {"text": "6 days", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G02",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Heads up: Hsinchu Wafer Fab (HWF) informed us of a 4 day shipping delay due to port congestion at Kaohsiung.",
+    "expected_supplier_erp_code": "TW-HWF-01",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Hsinchu Wafer Fab", "label": "supplier_name"},
+      {"text": "4 day", "label": "delay_days"},
+      {"text": "port congestion", "label": "disruption_type"}
+    ]
+  },
+  {
+    "id": "G03",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "FYI from Busan Displayz: minor weather pushed our container loading back by 3 days. PO-8015 is still scheduled to sail Friday.",
+    "expected_supplier_erp_code": "KR-BUSAN-02",
+    "is_false_alarm": false,
+    "expected_severity": "LOW",
+    "expected_entities": [
+      {"text": "Busan Displayz", "label": "supplier_name"},
+      {"text": "3 days", "label": "delay_days"},
+      {"text": "PO-8015", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G04",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Osaka Capacitor Corp emailed saying quality hold on lot 44B will cause a 5 days delay for SKU-CAP-104.",
+    "expected_supplier_erp_code": "JP-OSAKA-03",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Osaka Capacitor Corp", "label": "supplier_name"},
+      {"text": "quality hold", "label": "disruption_type"},
+      {"text": "5 days", "label": "delay_days"},
+      {"text": "SKU-CAP-104", "label": "sku_code"}
+    ]
+  },
+  {
+    "id": "G05",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Penang Assembly Solutions (PAS) flagged a 2 days shipping delay on sensor modules leaving Penang Port.",
+    "expected_supplier_erp_code": "MY-PENANG-04",
+    "is_false_alarm": false,
+    "expected_severity": "LOW",
+    "expected_entities": [
+      {"text": "Penang Assembly Solutions", "label": "supplier_name"},
+      {"text": "2 days", "label": "delay_days"},
+      {"text": "shipping delay", "label": "disruption_type"}
+    ]
+  },
+  {
+    "id": "G06",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Quick update: Guadalajara Harnesses SA mentioned a customs hold at Manzanillo border adding 8 days to transit.",
+    "expected_supplier_erp_code": "MX-GDL-05",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Guadalajara Harnesses SA", "label": "supplier_name"},
+      {"text": "customs hold", "label": "disruption_type"},
+      {"text": "8 days", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G07",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Munich Precision Sensors GmbH (MPS) reported equipment failure on calibration bench. Estimated 9 days delay on PO-8031.",
+    "expected_supplier_erp_code": "DE-MUNICH-06",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Munich Precision Sensors GmbH", "label": "supplier_name"},
+      {"text": "equipment failure", "label": "disruption_type"},
+      {"text": "9 days", "label": "delay_days"},
+      {"text": "PO-8031", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G08",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Hanoi PCB Works sent a brief note: typhoon warning near Haiphong causing 6 days vessel delay.",
+    "expected_supplier_erp_code": "VN-HANOI-07",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Hanoi PCB Works", "label": "supplier_name"},
+      {"text": "typhoon", "label": "disruption_type"},
+      {"text": "6 days", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G09",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Note from Suzhou Battery Tech (SBT): berth delay at Shanghai port is pushing our lithium cells out by 4 days.",
+    "expected_supplier_erp_code": "CN-SUZHOU-08",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Suzhou Battery Tech", "label": "supplier_name"},
+      {"text": "berth delay", "label": "disruption_type"},
+      {"text": "4 days", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G10",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Austin Silicon Labs (ASL) had a minor carrier delay of 2 days on domestic freight for PO-8047.",
+    "expected_supplier_erp_code": "US-AUSTIN-10",
+    "is_false_alarm": false,
+    "expected_severity": "LOW",
+    "expected_entities": [
+      {"text": "Austin Silicon Labs", "label": "supplier_name"},
+      {"text": "carrier delay", "label": "disruption_type"},
+      {"text": "2 days", "label": "delay_days"},
+      {"text": "PO-8047", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G11",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Bangalore Firmware & Modules (BFM) says customs inspection at Chennai port will add 5 days delay.",
+    "expected_supplier_erp_code": "IN-BLR-11",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Bangalore Firmware & Modules", "label": "supplier_name"},
+      {"text": "customs inspection", "label": "disruption_type"},
+      {"text": "5 days", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G12",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Rotterdam Connectors BV (RCBV) notified us of a 3 days container backlog at Rotterdam terminal.",
+    "expected_supplier_erp_code": "NL-RTM-12",
+    "is_false_alarm": false,
+    "expected_severity": "LOW",
+    "expected_entities": [
+      {"text": "Rotterdam Connectors BV", "label": "supplier_name"},
+      {"text": "3 days", "label": "delay_days"},
+      {"text": "container backlog", "label": "disruption_type"}
+    ]
+  },
+  {
+    "id": "G13",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Monterrey Enclosures (MTY-ENC) reported a 7 days production halt after stamping press breakdown.",
+    "expected_supplier_erp_code": "MX-MTY-13",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Monterrey Enclosures", "label": "supplier_name"},
+      {"text": "7 days", "label": "delay_days"},
+      {"text": "production halt", "label": "disruption_type"}
+    ]
+  },
+  {
+    "id": "G14",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Singapore Photonics Pte (SG-PHO) flagged a 2 days shipping delay on optical transceivers PO-8067.",
+    "expected_supplier_erp_code": "SG-PHOTON-14",
+    "is_false_alarm": false,
+    "expected_severity": "LOW",
+    "expected_entities": [
+      {"text": "Singapore Photonics Pte", "label": "supplier_name"},
+      {"text": "2 days", "label": "delay_days"},
+      {"text": "shipping delay", "label": "disruption_type"},
+      {"text": "PO-8067", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G15",
+    "category": "email_messy",
+    "source_type": "EMAIL",
+    "raw_text": "Kyoto Ceramic Inductors (KCI) alerted us to a 4 days transit delay due to coastal storm near Kobe.",
+    "expected_supplier_erp_code": "JP-KYOTO-15",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Kyoto Ceramic Inductors", "label": "supplier_name"},
+      {"text": "4 days", "label": "delay_days"},
+      {"text": "transit delay", "label": "disruption_type"}
+    ]
+  },
+  {
+    "id": "G16",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "URGENTE: Envío de Guadalajara Harnesses SA retenido en aduana en Puerto de Manzanillo. Retraso estimado de 9 días para PO-8026.",
+    "expected_supplier_erp_code": "MX-GDL-05",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Guadalajara Harnesses SA", "label": "supplier_name"},
+      {"text": "retenido en aduana", "label": "disruption_type"},
+      {"text": "9 días", "label": "delay_days"},
+      {"text": "PO-8026", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G17",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "紧急通知：Shenzhen MicroTech 深圳工厂遭遇限电停电，生产暂停，预计延误12天，影响订单 PO-8002。",
+    "expected_supplier_erp_code": "SZ-MTECH-09",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Shenzhen MicroTech", "label": "supplier_name"},
+      {"text": "12天", "label": "delay_days"},
+      {"text": "PO-8002", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G18",
+    "category": "multilingual",
+    "source_type": "CARRIER_NOTE",
+    "raw_text": "ACHTUNG: Hafen Hamburg Streik blockiert Container von Munich Precision Sensors GmbH. Erwartete Verspätung: 10 Tage für PO-8032.",
+    "expected_supplier_erp_code": "DE-MUNICH-06",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Munich Precision Sensors GmbH", "label": "supplier_name"},
+      {"text": "Streik", "label": "disruption_type"},
+      {"text": "10 Tage", "label": "delay_days"},
+      {"text": "PO-8032", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G19",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "Aviso de retraso: Monterrey Enclosures reporta retención aduanera en Laredo con un retraso de 6 días en la entrega.",
+    "expected_supplier_erp_code": "MX-MTY-13",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Monterrey Enclosures", "label": "supplier_name"},
+      {"text": "retención aduanera", "label": "disruption_type"},
+      {"text": "6 días", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G20",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "紧急：Suzhou Battery Tech 苏州电池厂因电网故障停电停产，预计交货延迟10天，涉及 SKU-BAT-201。",
+    "expected_supplier_erp_code": "CN-SUZHOU-08",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Suzhou Battery Tech", "label": "supplier_name"},
+      {"text": "10天", "label": "delay_days"},
+      {"text": "SKU-BAT-201", "label": "sku_code"}
+    ]
+  },
+  {
+    "id": "G21",
+    "category": "multilingual",
+    "source_type": "CARRIER_NOTE",
+    "raw_text": "DRINGEND: Zoll Kontrolle und Hafen Streik bei Rotterdam Connectors BV verursachen 8 Tage Verspätung.",
+    "expected_supplier_erp_code": "NL-RTM-12",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Rotterdam Connectors BV", "label": "supplier_name"},
+      {"text": "Streik", "label": "disruption_type"},
+      {"text": "8 Tage", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G22",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "Alerta logística: Huelga en el puerto afecta contenedores de Guadalajara Harnesses SA. Retraso confirmado de 2 semanas.",
+    "expected_supplier_erp_code": "MX-GDL-05",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Guadalajara Harnesses SA", "label": "supplier_name"},
+      {"text": "Huelga", "label": "disruption_type"},
+      {"text": "2 semanas", "label": "delay_days"}
+    ]
+  },
+  {
+    "id": "G23",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "通知：Dongguan Thermal Modules 东莞工厂发生台风延误，出货推迟7天，订单 PO-8076。",
+    "expected_supplier_erp_code": "CN-DG-16",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Dongguan Thermal Modules", "label": "supplier_name"},
+      {"text": "7天", "label": "delay_days"},
+      {"text": "PO-8076", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G24",
+    "category": "multilingual",
+    "source_type": "CARRIER_NOTE",
+    "raw_text": "Meldung: Stuttgart Power Electronics GmbH meldet Stromausfall im Werk. Ausfall dauert 6 Tage für PO-8081.",
+    "expected_supplier_erp_code": "DE-STR-17",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Stuttgart Power Electronics GmbH", "label": "supplier_name"},
+      {"text": "Stromausfall", "label": "disruption_type"},
+      {"text": "6 Tage", "label": "delay_days"},
+      {"text": "PO-8081", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G25",
+    "category": "multilingual",
+    "source_type": "EMAIL",
+    "raw_text": "Urgente: Tijuana Cable Assemblies sufre paro por incendio en almacén. Retraso de 14 días en PO-8086.",
+    "expected_supplier_erp_code": "MX-TIJ-18",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Tijuana Cable Assemblies", "label": "supplier_name"},
+      {"text": "incendio", "label": "disruption_type"},
+      {"text": "14 días", "label": "delay_days"},
+      {"text": "PO-8086", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G26",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "B/L N0TICE // VESSEL: MSC AUR0RA // SHIPPER: Hsinchu Wafer Fab // STATUS: PORT CONGESTION // REVISED ETA: +5 days (prev +3 days) // REF PO-8007",
+    "expected_supplier_erp_code": "TW-HWF-01",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Hsinchu Wafer Fab", "label": "supplier_name"},
+      {"text": "PORT CONGESTION", "label": "disruption_type"},
+      {"text": "5 days", "label": "delay_days"},
+      {"text": "PO-8007", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G27",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "CARRIER  ALERT   ###  SUPPLIER:  Busan Displays Ltd  //  CUSTOMS HOLD  AT  LONG BEACH  //  DELAY  7 days  //  CONFLICTING ETA: 4 days  //  PO-8014",
+    "expected_supplier_erp_code": "KR-BUSAN-02",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Busan Displays Ltd", "label": "supplier_name"},
+      {"text": "CUSTOMS HOLD", "label": "disruption_type"},
+      {"text": "7 days", "label": "delay_days"},
+      {"text": "PO-8014", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G28",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "SCAN_DOC_8821 | VENDOR: Osaka Capacitor Corp | EVENT: SEVERE WEATHER | ETA PUSHED 8 days (OLD EST 5 days) | PO-8017",
+    "expected_supplier_erp_code": "JP-OSAKA-03",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Osaka Capacitor Corp", "label": "supplier_name"},
+      {"text": "SEVERE WEATHER", "label": "disruption_type"},
+      {"text": "8 days", "label": "delay_days"},
+      {"text": "PO-8017", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G29",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "BILL OF LADING  --  SHIPPER: Penang Assembly Solutions -- PORT STRIKE NOTICE -- EST DELAY: 11 days -- REF: PO-8023",
+    "expected_supplier_erp_code": "MY-PENANG-04",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Penang Assembly Solutions", "label": "supplier_name"},
+      {"text": "PORT STRIKE", "label": "disruption_type"},
+      {"text": "11 days", "label": "delay_days"},
+      {"text": "PO-8023", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G30",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "MANIFEST ERR0R // Hanoi PCB Works // CONTAINER BACKLOG AT HAIPHONG // DELAY 6 days (PRIOR 2 days) // PO-8036",
+    "expected_supplier_erp_code": "VN-HANOI-07",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Hanoi PCB Works", "label": "supplier_name"},
+      {"text": "CONTAINER BACKLOG", "label": "disruption_type"},
+      {"text": "6 days", "label": "delay_days"},
+      {"text": "PO-8036", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G31",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "FRT_NOTICE:: Austin Silicon Labs :: EQUIPMENT FAILURE AT HUB :: DELAY 3 days :: PO-8046",
+    "expected_supplier_erp_code": "US-AUSTIN-10",
+    "is_false_alarm": false,
+    "expected_severity": "LOW",
+    "expected_entities": [
+      {"text": "Austin Silicon Labs", "label": "supplier_name"},
+      {"text": "EQUIPMENT FAILURE", "label": "disruption_type"},
+      {"text": "3 days", "label": "delay_days"},
+      {"text": "PO-8046", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G32",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "OCR_BL_992 | Bangalore Firmware & Modules | CUSTOMS HOLD CHENNAI | DELAY 9 days | PO-8051",
+    "expected_supplier_erp_code": "IN-BLR-11",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Bangalore Firmware & Modules", "label": "supplier_name"},
+      {"text": "CUSTOMS HOLD", "label": "disruption_type"},
+      {"text": "9 days", "label": "delay_days"},
+      {"text": "PO-8051", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G33",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "DOC_SCAN :: Singapore Photonics Pte :: BERTH DELAY 4 days :: CONFLICTING ETA 2 days :: PO-8066",
+    "expected_supplier_erp_code": "SG-PHOTON-14",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Singapore Photonics Pte", "label": "supplier_name"},
+      {"text": "BERTH DELAY", "label": "disruption_type"},
+      {"text": "4 days", "label": "delay_days"},
+      {"text": "PO-8066", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G34",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "CARRIER_FAX // Kyoto Ceramic Inductors // VESSEL DELAY 5 days // PORT KOBE // PO-8071",
+    "expected_supplier_erp_code": "JP-KYOTO-15",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Kyoto Ceramic Inductors", "label": "supplier_name"},
+      {"text": "VESSEL DELAY", "label": "disruption_type"},
+      {"text": "5 days", "label": "delay_days"},
+      {"text": "PO-8071", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G35",
+    "category": "ocr_noisy",
+    "source_type": "PDF_OCR",
+    "raw_text": "SHIP_DOC_441 // Prague Optics s.r.o. // QUALITY HOLD // DELAY 7 days // PO-8092",
+    "expected_supplier_erp_code": "CZ-PRG-19",
+    "is_false_alarm": false,
+    "expected_severity": "MEDIUM",
+    "expected_entities": [
+      {"text": "Prague Optics s.r.o.", "label": "supplier_name"},
+      {"text": "QUALITY HOLD", "label": "disruption_type"},
+      {"text": "7 days", "label": "delay_days"},
+      {"text": "PO-8092", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G36",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Shenzhen international tech expo opens downtown with 40,000 visitors; local hotels and tourism report record attendance and normal operations.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G37",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Port of Rotterdam celebrates annual Maritime Festival this weekend with historic tall ships; commercial container terminals remain completely unaffected.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G38",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Busan International Film Festival announces autumn lineup and waterfront cultural events across Haeundae district.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G39",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Osaka city council approves new riverside public park and marathon route for spring tourism season with no operational impact on industrial zones.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G40",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Munich hosts European robotics conference keynote and charity gala; regional transit reports normal operations throughout the week.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G41",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Guadalajara restaurant week and culinary festival draw record crowds downtown; logistics corridors report no disruption.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G42",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Austin real estate forum highlights new residential stadium project and tech startup quarterly earnings.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G43",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Singapore waterfront ribbon cutting opens new green pedestrian bridge; port shipping lanes unaffected.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G44",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Hanoi cultural heritage festival marks city anniversary with evening concerts and fireworks near Hoan Kiem Lake.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G45",
+    "category": "false_alarm",
+    "source_type": "NEWS",
+    "raw_text": "Bangalore tech summit celebrates record revenue for local SaaS startups and announces new headquarters expansion.",
+    "expected_supplier_erp_code": null,
+    "is_false_alarm": true,
+    "expected_severity": "LOW",
+    "expected_entities": []
+  },
+  {
+    "id": "G46",
+    "category": "critical_multi_po",
+    "source_type": "EMAIL",
+    "raw_text": "CRITICAL FORCE MAJEURE: Factory fire at Shenzhen MicroTech (SZ-MTECH-09) has halted all assembly lines for at least 18 days. PO-8001, PO-8002, PO-8003, and PO-8004 are frozen immediately.",
+    "expected_supplier_erp_code": "SZ-MTECH-09",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Factory fire", "label": "disruption_type"},
+      {"text": "Shenzhen MicroTech", "label": "supplier_name"},
+      {"text": "18 days", "label": "delay_days"},
+      {"text": "PO-8001", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G47",
+    "category": "critical_multi_po",
+    "source_type": "EMAIL",
+    "raw_text": "URGENT ALERT: Hsinchu Wafer Fab (TW-HWF-01) experienced a major cleanroom power outage and production halt. All wafer shipments including PO-8006, PO-8007, PO-8008 face a 16 days delay.",
+    "expected_supplier_erp_code": "TW-HWF-01",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Hsinchu Wafer Fab", "label": "supplier_name"},
+      {"text": "power outage", "label": "disruption_type"},
+      {"text": "16 days", "label": "delay_days"},
+      {"text": "PO-8006", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G48",
+    "category": "critical_multi_po",
+    "source_type": "CARRIER_NOTE",
+    "raw_text": "CRITICAL PORT STRIKE: Indefinite labor strike at Busan terminal has locked all outbound containers from Busan Displays Ltd (KR-BUSAN-02). Expected delay 15 days across PO-8011, PO-8012, PO-8013.",
+    "expected_supplier_erp_code": "KR-BUSAN-02",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "PORT STRIKE", "label": "disruption_type"},
+      {"text": "Busan Displays Ltd", "label": "supplier_name"},
+      {"text": "15 days", "label": "delay_days"},
+      {"text": "PO-8011", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G49",
+    "category": "critical_multi_po",
+    "source_type": "EMAIL",
+    "raw_text": "EMERGENCY: Suzhou Battery Tech (CN-SUZHOU-08) filed for emergency insolvency restructuring and suspended shipments for 20 days. PO-8041, PO-8042, PO-8043 at severe stockout risk.",
+    "expected_supplier_erp_code": "CN-SUZHOU-08",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "Suzhou Battery Tech", "label": "supplier_name"},
+      {"text": "insolvency", "label": "disruption_type"},
+      {"text": "20 days", "label": "delay_days"},
+      {"text": "PO-8041", "label": "po_number"}
+    ]
+  },
+  {
+    "id": "G50",
+    "category": "critical_multi_po",
+    "source_type": "EMAIL",
+    "raw_text": "CRITICAL CYBERATTACK: Ransomware outage at Seoul Memory Systems (KR-SEOUL-20) halted ERP dispatch and fab scheduling for 15 days. Active orders PO-8097, PO-8098, PO-8099 delayed.",
+    "expected_supplier_erp_code": "KR-SEOUL-20",
+    "is_false_alarm": false,
+    "expected_severity": "CRITICAL",
+    "expected_entities": [
+      {"text": "CYBERATTACK", "label": "disruption_type"},
+      {"text": "Seoul Memory Systems", "label": "supplier_name"},
+      {"text": "15 days", "label": "delay_days"},
+      {"text": "PO-8097", "label": "po_number"}
+    ]
+  }
+]
