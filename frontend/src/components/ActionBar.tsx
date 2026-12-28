@@ -28,7 +28,7 @@ export const ActionBar: React.FC<Props> = ({
     incident.status === "APPROVED" || incident.status === "DISMISSED";
 
   return (
-    <div className="sticky bottom-0 z-20 border-t border-border-default bg-base/85 backdrop-blur-xl px-4 sm:px-6 py-3.5">
+    <div className="shrink-0 z-20 border-t border-border-default bg-base/95 backdrop-blur-xl px-4 sm:px-6 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <button

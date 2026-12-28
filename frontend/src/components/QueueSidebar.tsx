@@ -38,9 +38,9 @@ export const QueueSidebar: React.FC<Props> = ({
     .sort((a, b) => b.revenue_at_risk_usd - a.revenue_at_risk_usd);
 
   return (
-    <aside className="w-full lg:w-[356px] shrink-0 border-b lg:border-b-0 lg:border-r border-border-default bg-elevated/45 backdrop-blur-md flex flex-col max-h-[42vh] lg:max-h-none lg:h-full">
+    <aside className="w-full lg:w-[356px] shrink-0 min-h-0 border-b lg:border-b-0 lg:border-r border-border-default bg-elevated/45 backdrop-blur-md flex flex-col overflow-hidden max-h-[38vh] lg:max-h-none lg:h-full">
       {/* Filter Header */}
-      <div className="p-3.5 border-b border-border-default space-y-2.5">
+      <div className="shrink-0 p-3.5 border-b border-border-default space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="micro-label text-accent">Live Disruption Feed</span>
           <span className="font-mono text-[11px] text-secondary">
@@ -68,8 +68,8 @@ export const QueueSidebar: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Scrollable Queue */}
-      <div className="flex-1 overflow-y-auto divide-y divide-border-default/60">
+      {/* Independently Scrollable Queue */}
+      <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border-default/60">
         {filtered.length === 0 ? (
           <div className="p-6 text-center text-xs text-secondary">
             No alerts match this filter. Click{" "}

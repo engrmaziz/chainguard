@@ -214,17 +214,32 @@ export const App: React.FC = () => {
     }
   };
 
+  const filteredIncidents = incidents
+    .filter((i) => (filter === "ALL" ? true : i.routing_decision === filter))
+    .sort((a, b) => b.revenue_at_risk_usd - a.revenue_at_risk_usd);
+
+  // Sync selectedId whenever filter or incidents change so selected detail always matches active tab
+  useEffect(() => {
+    if (filteredIncidents.length === 0) {
+      if (selectedId !== null) setSelectedId(null);
+      return;
+    }
+    if (!selectedId || !filteredIncidents.some((i) => i.id === selectedId)) {
+      setSelectedId(filteredIncidents[0].id);
+    }
+  }, [filter, incidents, selectedId]);
+
   const selectedIncident =
-    incidents.find((i) => i.id === selectedId) || incidents[0] || null;
+    filteredIncidents.find((i) => i.id === selectedId) ?? null;
 
   return (
     <div className="relative h-screen w-screen flex flex-col text-primary overflow-hidden">
       {/* Subtle maziz.me Atmospheric Grain Overlay */}
       <div className="pointer-events-none fixed inset-0 z-0 site-grain" />
 
-      {/* Top Floating Pill Glass Navigation Bar (maziz.me signature navbar) */}
-      <div className="relative z-30 shrink-0 px-3 pt-3 pb-2">
-        <header className="glass-panel mx-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl lg:rounded-full px-4 py-2.5 shadow-glass">
+      {/* Top Floating Pill Glass Navigation Bar (fixed 64px height on desktop) */}
+      <div className="relative z-30 shrink-0 min-h-[64px] lg:h-16 flex items-center px-3 py-2">
+        <header className="glass-panel w-full mx-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl lg:rounded-full px-4 py-2 shadow-glass">
           {/* Brand + Tenant Switcher */}
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-2.5 shrink-0">
@@ -336,8 +351,8 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content Workspace */}
-      <main className="relative z-10 flex-1 flex flex-col lg:flex-row overflow-hidden border-t border-border-default/70">
+      {/* Main Content Workspace locked to viewport height below 64px navbar */}
+      <main className="relative z-10 h-[calc(100vh-64px)] flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-t border-border-default/70">
         {activeTab === "triage" && (
           <>
             <QueueSidebar
